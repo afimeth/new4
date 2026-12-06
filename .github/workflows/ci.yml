@@ -34,7 +34,7 @@ jobs:
           node-version: 22
       - name: Scanner self-tests
         run: sh scan/secret-scan.test.sh
-      - name: Tree scan (public edition: secrets and author identifiers fail; generic test fixtures allowed)
+      - name: "Tree scan (public edition - secrets and author identifiers fail, generic test fixtures allowed)"
         run: |
           sh scan/secret-scan.sh --tree --privacy scan/privacy-terms.txt > scan.out 2>&1 || true
           cat scan.out
