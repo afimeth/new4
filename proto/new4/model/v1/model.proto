@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package new4.model.v1;
+
+// Data-plane contract for n4-modeld (on-demand local models). Model placement and GPU
+// leases stay with n4-placer; this service only runs what it is given.
+service ModelService {
+  rpc Generate(GenerateRequest) returns (stream GenerateResponse);
+  rpc Embed(EmbedRequest) returns (EmbedResponse);
+}
+
+message GenerateRequest {
+  string model = 1;
+  string prompt = 2;
+  uint32 max_tokens = 3;
+  float temperature = 4;
+  // Same alphabet as Realmdoor operation ids: ^[a-zA-Z0-9._-]{8,100}$
+  string operation_id = 5;
+}
+
+message GenerateResponse {
+  string text_delta = 1;
+  bool done = 2;
+  uint32 tokens = 3;
+}
+
+message EmbedRequest {
+  string model = 1;
+  repeated string inputs = 2;
+}
+
+message EmbedResponse {
+  repeated Embedding embeddings = 1;
+}
+
+message Embedding {
+  repeated float values = 1;
+}

@@ -1,0 +1,1 @@
+{"name":"new4-realmdoor","version":"0.2.0","private":true,"type":"module","description":"Independent native device gateway for New4 Environment; not a canon writer","scripts":{"test":"node --test test/","start":"node src/realmdoor.mjs --serve","mcp":"node src/realmdoor.mjs --stdio"},"engines":{"node":">=22"}}

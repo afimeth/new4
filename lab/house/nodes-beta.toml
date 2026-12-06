@@ -1,0 +1,12 @@
+# Nodes file for realm "beta": one room, installed separately, reached with the beta client key.
+realm = "beta"
+known_hosts = "/etc/new4/ssh/known_hosts"
+
+[[node]]
+name = "beta1"
+transport = "ssh"
+host = "beta1"
+user = "new4"
+port = 22
+identity_file = "/etc/new4/ssh/id_ed25519_beta"
+prefix = "/home/new4/.local/share/new4-environment"

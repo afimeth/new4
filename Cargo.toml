@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/new4ctl", "crates/new4-proto"]
+
+[workspace.package]
+edition = "2021"
+
+# One version per library for the whole workspace; crates opt in with `x.workspace = true`.
+[workspace.dependencies]
+tonic = "0.14.9"
+tonic-prost = "0.14.9"
+prost = "0.14.6"
+tonic-prost-build = "0.14.9"
+
+[profile.release]
+strip = true

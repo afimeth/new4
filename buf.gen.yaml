@@ -1,0 +1,14 @@
+# Go/Windows-side codegen. Needs protoc-gen-go and protoc-gen-go-grpc on PATH (go install ...@latest).
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/afimeth/new4/gen/go
+plugins:
+  - local: protoc-gen-go
+    out: gen/go
+    opt: paths=source_relative
+  - local: protoc-gen-go-grpc
+    out: gen/go
+    opt: paths=source_relative

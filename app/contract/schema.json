@@ -1,0 +1,1063 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "New4U.OS local API v1 payloads",
+  "$comment": "PROPOSED. Shape fixtures and local T0 CLI output are tested. Full product acceptance is NOT_TESTED.",
+  "oneOf": [
+    {"$ref": "#/$defs/ApiError"},
+    {"$ref": "#/$defs/SessionBootstrapRequest"},
+    {"$ref": "#/$defs/SessionResponse"},
+    {"$ref": "#/$defs/NodeDiscoveryResponse"},
+    {"$ref": "#/$defs/CapabilityHealthResponse"},
+    {"$ref": "#/$defs/WorkStartRequest"},
+    {"$ref": "#/$defs/WorkStopRequest"},
+    {"$ref": "#/$defs/WorkResumeRequest"},
+    {"$ref": "#/$defs/WorkStatus"},
+    {"$ref": "#/$defs/ReceiptListResponse"},
+    {"$ref": "#/$defs/ReceiptDetail"},
+    {"$ref": "#/$defs/PermissionActionRequest"},
+    {"$ref": "#/$defs/AskOwnerDecisionRequest"},
+    {"$ref": "#/$defs/PermissionActionStatus"},
+    {"$ref": "#/$defs/CapabilityProbeRequest"},
+    {"$ref": "#/$defs/ExecutionTopology"},
+    {"$ref": "#/$defs/FeatureProfile"},
+    {"$ref": "#/$defs/FeatureProfileDiff"},
+    {"$ref": "#/$defs/LocalModelAdapter"},
+    {"$ref": "#/$defs/EnvironmentManifest"},
+    {"$ref": "#/$defs/InstallerPlan"},
+    {"$ref": "#/$defs/InstallerProgress"},
+    {"$ref": "#/$defs/PhonePrincipal"},
+    {"$ref": "#/$defs/PhoneApprovalChallenge"},
+    {"$ref": "#/$defs/PhoneApprovalDecision"},
+    {"$ref": "#/$defs/T0ProbeOutput"},
+    {"$ref": "#/$defs/T0ProbeReceipt"}
+  ],
+  "$defs": {
+    "Id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
+    "OperationId": {"type": "string", "pattern": "^[A-Za-z0-9._-]{8,100}$"},
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?Z$"
+    },
+    "Digest": {"description": "Lowercase hexadecimal SHA-256.", "type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "SessionProof": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]{32,128}$"},
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "invalid_request",
+        "unauthenticated",
+        "forbidden",
+        "not_found",
+        "conflict",
+        "outcome_unknown",
+        "unavailable"
+      ]
+    },
+    "ApiError": {
+      "type": "object",
+      "required": ["code", "message", "work_id", "operation_id"],
+      "properties": {
+        "code": {"$ref": "#/$defs/ErrorCode"},
+        "message": {"type": "string", "minLength": 1, "maxLength": 500},
+        "work_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "operation_id": {"anyOf": [{"$ref": "#/$defs/OperationId"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "WorkProblem": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"$ref": "#/$defs/ErrorCode"},
+        "message": {"type": "string", "minLength": 1, "maxLength": 500}
+      },
+      "additionalProperties": false
+    },
+    "SessionBootstrapRequest": {
+      "type": "object",
+      "required": ["bootstrap_proof"],
+      "properties": {"bootstrap_proof": {"$ref": "#/$defs/SessionProof"}},
+      "additionalProperties": false
+    },
+    "SessionResponse": {
+      "type": "object",
+      "required": ["realm_id", "role", "csrf_token", "expires_at"],
+      "properties": {
+        "realm_id": {"$ref": "#/$defs/Id"},
+        "role": {"type": "string", "enum": ["owner", "member"]},
+        "csrf_token": {"$ref": "#/$defs/SessionProof"},
+        "expires_at": {"$ref": "#/$defs/Timestamp"}
+      },
+      "additionalProperties": false
+    },
+    "Observation": {
+      "description": "Runtime asserts actual UTC timestamps and consistent, nonnegative observation age.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["observed_at", "fresh_until", "observed_age_ms"],
+          "properties": {
+            "observed_at": {"$ref": "#/$defs/Timestamp"},
+            "fresh_until": {"$ref": "#/$defs/Timestamp"},
+            "observed_age_ms": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["observed_at", "fresh_until", "observed_age_ms"],
+          "properties": {
+            "observed_at": {"type": "null"},
+            "fresh_until": {"type": "null"},
+            "observed_age_ms": {"type": "null"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Node": {
+      "type": "object",
+      "required": ["node_id", "source", "platform", "discoverable", "reachable", "observation"],
+      "properties": {
+        "node_id": {"$ref": "#/$defs/Id"},
+        "source": {"type": "string", "enum": ["local", "paired"]},
+        "platform": {"type": "string", "enum": ["linux", "windows", "macos", "android", "ios", "other", "unknown"]},
+        "discoverable": {"type": "string", "enum": ["discoverable", "not_discoverable", "unknown"]},
+        "reachable": {"type": "string", "enum": ["reachable", "unreachable", "unknown"]},
+        "observation": {"$ref": "#/$defs/Observation"}
+      },
+      "additionalProperties": false
+    },
+    "NodeDiscoveryResponse": {
+      "type": "object",
+      "required": ["nodes"],
+      "properties": {"nodes": {"type": "array", "items": {"$ref": "#/$defs/Node"}, "maxItems": 100}},
+      "additionalProperties": false
+    },
+    "Capability": {
+      "type": "object",
+      "required": [
+        "capability_id",
+        "kind",
+        "discoverable",
+        "reachable",
+        "healthy",
+        "permitted",
+        "used",
+        "installed",
+        "authenticated",
+        "quota",
+        "observation"
+      ],
+      "properties": {
+        "capability_id": {"$ref": "#/$defs/Id"},
+        "kind": {"type": "string", "enum": ["tool", "provider", "model"]},
+        "discoverable": {"type": "string", "enum": ["discoverable", "not_discoverable", "unknown"]},
+        "reachable": {"type": "string", "enum": ["reachable", "unreachable", "unknown"]},
+        "healthy": {"type": "string", "enum": ["healthy", "unhealthy", "unknown"]},
+        "permitted": {"type": "string", "enum": ["permitted", "not_authorized", "unknown"]},
+        "used": {"type": "string", "enum": ["used", "unused", "unknown"]},
+        "installed": {"type": "string", "enum": ["installed", "not_installed", "not_applicable", "unknown"]},
+        "authenticated": {"type": "string", "enum": ["authenticated", "unauthenticated", "not_applicable", "unknown"]},
+        "quota": {
+          "type": "string",
+          "enum": ["available", "exhausted", "unavailable", "not_applicable", "unknown"]
+        },
+        "observation": {"$ref": "#/$defs/Observation"}
+      },
+      "additionalProperties": false
+    },
+    "CapabilityHealthResponse": {
+      "type": "object",
+      "required": ["node_id", "work_id", "capabilities"],
+      "properties": {
+        "node_id": {"$ref": "#/$defs/Id"},
+        "work_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "capabilities": {"type": "array", "items": {"$ref": "#/$defs/Capability"}, "maxItems": 256}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"work_id": {"type": "null"}}},
+      "then": {"properties": {"capabilities": {"items": {"properties": {"used": {"const": "unknown"}}}}}}
+    },
+    "WorkStartRequest": {
+      "type": "object",
+      "required": ["operation_id", "prompt"],
+      "properties": {
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "prompt": {"type": "string", "minLength": 1, "maxLength": 4000}
+      },
+      "additionalProperties": false
+    },
+    "WorkStopRequest": {
+      "type": "object",
+      "required": ["operation_id"],
+      "properties": {"operation_id": {"$ref": "#/$defs/OperationId"}},
+      "additionalProperties": false
+    },
+    "WorkResumeRequest": {
+      "type": "object",
+      "required": ["operation_id", "checkpoint_id"],
+      "properties": {"operation_id": {"$ref": "#/$defs/OperationId"}, "checkpoint_id": {"$ref": "#/$defs/Id"}},
+      "additionalProperties": false
+    },
+    "WorkPlan": {
+      "type": "object",
+      "required": ["checkpoint_id", "node_id", "capability_id", "provider_id", "summary", "effect_boundary"],
+      "properties": {
+        "checkpoint_id": {"$ref": "#/$defs/Id"},
+        "node_id": {"$ref": "#/$defs/Id"},
+        "capability_id": {"$ref": "#/$defs/Id"},
+        "provider_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "summary": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "effect_boundary": {"type": "string", "enum": ["read_only", "owner_approval"]}
+      },
+      "additionalProperties": false
+    },
+    "Job": {
+      "type": "object",
+      "required": ["job_id", "operation_id", "node_id", "capability_id", "agent_id", "provider_id", "status"],
+      "properties": {
+        "job_id": {"$ref": "#/$defs/Id"},
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "node_id": {"$ref": "#/$defs/Id"},
+        "capability_id": {"$ref": "#/$defs/Id"},
+        "agent_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "provider_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "status": {
+          "type": "string",
+          "enum": ["queued", "running", "completed", "stopped", "failed", "denied", "interrupted"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "AcceptedResult": {
+      "type": "object",
+      "required": ["artifact_id", "media_type", "content", "digest", "accepted_at"],
+      "properties": {
+        "artifact_id": {"$ref": "#/$defs/Id"},
+        "media_type": {"const": "text/plain"},
+        "content": {"type": "string", "minLength": 1, "maxLength": 16384},
+        "digest": {"$ref": "#/$defs/Digest"},
+        "accepted_at": {"$ref": "#/$defs/Timestamp"}
+      },
+      "additionalProperties": false
+    },
+    "PermissionAction": {
+      "type": "object",
+      "required": ["kind", "node_id", "lease_ref"],
+      "properties": {
+        "kind": {"const": "release_work_lease"},
+        "node_id": {"$ref": "#/$defs/Id"},
+        "lease_ref": {"$ref": "#/$defs/Id"}
+      },
+      "additionalProperties": false
+    },
+    "PermissionActionRequest": {
+      "type": "object",
+      "required": ["operation_id", "action"],
+      "properties": {"operation_id": {"$ref": "#/$defs/OperationId"}, "action": {"$ref": "#/$defs/PermissionAction"}},
+      "additionalProperties": false
+    },
+    "AskOwnerCheckpoint": {
+      "type": "object",
+      "required": ["checkpoint_id", "effect_digest", "expires_at"],
+      "properties": {
+        "checkpoint_id": {"$ref": "#/$defs/Id"},
+        "effect_digest": {"$ref": "#/$defs/Digest"},
+        "expires_at": {"$ref": "#/$defs/Timestamp"}
+      },
+      "additionalProperties": false
+    },
+    "AskOwnerDecisionRequest": {
+      "type": "object",
+      "required": ["operation_id", "effect_operation_id", "effect_digest", "decision"],
+      "properties": {
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "effect_operation_id": {"$ref": "#/$defs/OperationId"},
+        "effect_digest": {"$ref": "#/$defs/Digest"},
+        "decision": {"type": "string", "enum": ["approve", "deny"]}
+      },
+      "additionalProperties": false
+    },
+    "PermissionActionStatus": {
+      "type": "object",
+      "required": ["work_id", "operation_id", "action", "state", "checkpoint", "receipt_id"],
+      "properties": {
+        "work_id": {"$ref": "#/$defs/Id"},
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "action": {"$ref": "#/$defs/PermissionAction"},
+        "state": {
+          "type": "string",
+          "enum": [
+            "waiting_for_approval",
+            "denied",
+            "approved",
+            "cancelled",
+            "expired",
+            "executed",
+            "no_op",
+            "outcome_unknown"
+          ]
+        },
+        "checkpoint": {"anyOf": [{"$ref": "#/$defs/AskOwnerCheckpoint"}, {"type": "null"}]},
+        "receipt_id": {"$ref": "#/$defs/Id"}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"state": {"type": "string", "enum": ["waiting_for_approval", "approved"]}}},
+      "then": {"properties": {"checkpoint": {"$ref": "#/$defs/AskOwnerCheckpoint"}}}
+    },
+    "WorkStatus": {
+      "type": "object",
+      "required": [
+        "work_id",
+        "start_operation_id",
+        "last_operation_id",
+        "status",
+        "updated_at",
+        "plan",
+        "resume_checkpoint_id",
+        "jobs",
+        "actions",
+        "receipt_ids",
+        "result",
+        "problem"
+      ],
+      "properties": {
+        "work_id": {"$ref": "#/$defs/Id"},
+        "start_operation_id": {"$ref": "#/$defs/OperationId"},
+        "last_operation_id": {"$ref": "#/$defs/OperationId"},
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "planning",
+            "plan_ready",
+            "waiting_for_approval",
+            "running",
+            "stopping",
+            "stopped",
+            "interrupted",
+            "completed",
+            "failed",
+            "denied"
+          ]
+        },
+        "updated_at": {"$ref": "#/$defs/Timestamp"},
+        "plan": {"anyOf": [{"$ref": "#/$defs/WorkPlan"}, {"type": "null"}]},
+        "resume_checkpoint_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "jobs": {"type": "array", "items": {"$ref": "#/$defs/Job"}},
+        "actions": {"type": "array", "items": {"$ref": "#/$defs/PermissionActionStatus"}},
+        "receipt_ids": {"type": "array", "items": {"$ref": "#/$defs/Id"}, "uniqueItems": true},
+        "result": {"anyOf": [{"$ref": "#/$defs/AcceptedResult"}, {"type": "null"}]},
+        "problem": {"anyOf": [{"$ref": "#/$defs/WorkProblem"}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "completed"}}},
+          "then": {
+            "properties": {
+              "result": {"$ref": "#/$defs/AcceptedResult"},
+              "jobs": {"contains": {"properties": {"status": {"const": "completed"}}}},
+              "receipt_ids": {"minItems": 2},
+              "resume_checkpoint_id": {"type": "null"},
+              "problem": {"type": "null"}
+            }
+          },
+          "else": {"properties": {"result": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "plan_ready"}}},
+          "then": {
+            "properties": {"plan": {"$ref": "#/$defs/WorkPlan"}, "resume_checkpoint_id": {"$ref": "#/$defs/Id"}}
+          }
+        },
+        {
+          "if": {"properties": {"status": {"const": "waiting_for_approval"}}},
+          "then": {
+            "properties": {"actions": {"contains": {"properties": {"state": {"const": "waiting_for_approval"}}}}}
+          }
+        },
+        {
+          "if": {"properties": {"status": {"type": "string", "enum": ["interrupted", "failed", "denied"]}}},
+          "then": {"properties": {"problem": {"$ref": "#/$defs/WorkProblem"}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "problem": {"type": "object", "properties": {"code": {"const": "outcome_unknown"}}}
+            }
+          },
+          "then": {"properties": {"resume_checkpoint_id": {"type": "null"}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["queued", "planning", "waiting_for_approval", "running", "stopping", "failed", "denied"]
+              }
+            }
+          },
+          "then": {"properties": {"resume_checkpoint_id": {"type": "null"}}}
+        }
+      ]
+    },
+    "ReceiptSummary": {
+      "type": "object",
+      "required": ["receipt_id", "work_id", "operation_id", "job_id", "node_id", "at", "phase", "verification"],
+      "properties": {
+        "receipt_id": {"$ref": "#/$defs/Id"},
+        "work_id": {"$ref": "#/$defs/Id"},
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "job_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "node_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "at": {"$ref": "#/$defs/Timestamp"},
+        "phase": {
+          "type": "string",
+          "enum": [
+            "intent",
+            "authorization",
+            "decision",
+            "read",
+            "result",
+            "no_op",
+            "denied",
+            "unknown",
+            "checkpoint"
+          ]
+        },
+        "verification": {"type": "string", "enum": ["unverified", "chain_verified", "invalid"]}
+      },
+      "additionalProperties": false
+    },
+    "ReceiptListResponse": {
+      "type": "object",
+      "required": ["work_id", "receipts", "next_cursor"],
+      "properties": {
+        "work_id": {"$ref": "#/$defs/Id"},
+        "receipts": {"type": "array", "items": {"$ref": "#/$defs/ReceiptSummary"}, "maxItems": 100},
+        "next_cursor": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "ReceiptSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "boot_id", "sequence", "hash"],
+          "properties": {
+            "kind": {"const": "realmdoor"},
+            "boot_id": {"$ref": "#/$defs/Id"},
+            "sequence": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+            "hash": {"$ref": "#/$defs/Digest"}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "event_id"],
+          "properties": {"kind": {"const": "app_runtime"}, "event_id": {"$ref": "#/$defs/Id"}},
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ReceiptDetail": {
+      "type": "object",
+      "required": [
+        "receipt",
+        "source",
+        "decision",
+        "scope",
+        "capability_id",
+        "agent_id",
+        "provider_id",
+        "valid_until",
+        "previous_receipt_id",
+        "checkpoint_id",
+        "result_digest"
+      ],
+      "properties": {
+        "receipt": {"$ref": "#/$defs/ReceiptSummary"},
+        "source": {"$ref": "#/$defs/ReceiptSource"},
+        "decision": {
+          "type": "string",
+          "enum": [
+            "allowed",
+            "denied",
+            "approval_required",
+            "approved",
+            "cancelled",
+            "expired",
+            "not_applicable"
+          ]
+        },
+        "scope": {"type": "string", "minLength": 1, "maxLength": 500},
+        "capability_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "agent_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "provider_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "valid_until": {"anyOf": [{"$ref": "#/$defs/Timestamp"}, {"type": "null"}]},
+        "previous_receipt_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "checkpoint_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "result_digest": {"anyOf": [{"$ref": "#/$defs/Digest"}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"receipt": {"properties": {"verification": {"const": "chain_verified"}}}}},
+          "then": {"properties": {"source": {"properties": {"kind": {"const": "realmdoor"}}}}}
+        },
+        {
+          "if": {"properties": {"source": {"properties": {"kind": {"const": "realmdoor"}}}}},
+          "then": {"properties": {"receipt": {"properties": {"node_id": {"$ref": "#/$defs/Id"}}}}}
+        }
+      ]
+    },
+    "FeatureProfile": {
+      "type": "object",
+      "required": ["revision", "features"],
+      "properties": {
+        "revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "features": {
+          "type": "object",
+          "properties": {
+            "capability_probe": {"enum": ["ON", "OFF"]},
+            "t1_vm": {"enum": ["ON", "OFF"]},
+            "t2_cloud": {"enum": ["ON", "OFF"]},
+            "phone_approvals": {"enum": ["ON", "OFF"]},
+            "local_models": {"enum": ["ON", "OFF"]}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "FeatureProfileDiff": {
+      "type": "object",
+      "required": ["from_revision", "to_revision", "changes"],
+      "properties": {
+        "from_revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "to_revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["feature_id", "before", "after"],
+            "properties": {
+              "feature_id": {"enum": ["capability_probe", "t1_vm", "t2_cloud", "phone_approvals", "local_models"]},
+              "before": {"anyOf": [{"enum": ["ON", "OFF"]}, {"type": "null"}]},
+              "after": {"anyOf": [{"enum": ["ON", "OFF"]}, {"type": "null"}]}
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 5,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "CapabilityProbeRequest": {
+      "type": "object",
+      "required": ["operation_id", "node_id", "consent_grant_id"],
+      "properties": {
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "node_id": {"$ref": "#/$defs/Id"},
+        "consent_grant_id": {"$ref": "#/$defs/Id"}
+      },
+      "additionalProperties": false
+    },
+    "CapabilityProbe": {
+      "type": "object",
+      "required": ["os", "arch", "cpu_count", "total_ram_bytes", "free_ram_bytes", "free_disk_bytes", "virtualization"],
+      "properties": {
+        "os": {"type": "string", "minLength": 1, "maxLength": 64},
+        "arch": {"type": "string", "minLength": 1, "maxLength": 64},
+        "cpu_count": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 9007199254740991}, {"type": "null"}]},
+        "total_ram_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "free_ram_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "free_disk_bytes": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 9007199254740991}, {"type": "null"}]},
+        "virtualization": {
+          "type": "object",
+          "required": ["vmx", "svm", "dev_kvm"],
+          "properties": {
+            "vmx": {"enum": ["PRESENT", "ABSENT", "UNKNOWN"]},
+            "svm": {"enum": ["PRESENT", "ABSENT", "UNKNOWN"]},
+            "dev_kvm": {"enum": ["PRESENT", "ABSENT", "UNKNOWN"]}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "TierCapability": {
+      "type": "object",
+      "required": ["state", "backend", "reason", "evidence_receipt_id"],
+      "properties": {
+        "state": {
+          "enum": ["UNASSESSED", "UNAVAILABLE", "NEEDS_CONSENT", "PROVISIONING", "VERIFYING", "READY", "FAILED"]
+        },
+        "backend": {
+          "anyOf": [
+            {
+              "enum": ["host", "wsl2", "hyper_v", "kvm_libvirt", "apple_virtualization", "brokered_cloud_vm"]
+            },
+            {"type": "null"}
+          ]
+        },
+        "reason": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 500}, {"type": "null"}]},
+        "evidence_receipt_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"state": {"const": "READY"}}},
+          "then": {
+            "properties": {
+              "backend": {"type": "string"},
+              "reason": {"type": "null"},
+              "evidence_receipt_id": {"$ref": "#/$defs/Id"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"state": {"enum": ["UNASSESSED", "UNAVAILABLE", "FAILED"]}}},
+          "then": {"properties": {"reason": {"type": "string", "minLength": 1, "maxLength": 500}}}
+        }
+      ]
+    },
+    "TierCapabilities": {
+      "type": "object",
+      "required": ["T0", "T1", "T2"],
+      "properties": {
+        "T0": {
+          "allOf": [
+            {"$ref": "#/$defs/TierCapability"},
+            {"properties": {"backend": {"anyOf": [{"enum": ["host"]}, {"type": "null"}]}}}
+          ]
+        },
+        "T1": {
+          "allOf": [
+            {"$ref": "#/$defs/TierCapability"},
+            {
+              "properties": {
+                "backend": {
+                  "anyOf": [{"enum": ["wsl2", "hyper_v", "kvm_libvirt", "apple_virtualization"]}, {"type": "null"}]
+                }
+              }
+            }
+          ]
+        },
+        "T2": {
+          "allOf": [
+            {"$ref": "#/$defs/TierCapability"},
+            {"properties": {"backend": {"anyOf": [{"enum": ["brokered_cloud_vm"]}, {"type": "null"}]}}}
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExecutionTopology": {
+      "type": "object",
+      "required": ["node_id", "tiers", "requested_tier", "selected_tier", "fallback_reason"],
+      "properties": {
+        "node_id": {"$ref": "#/$defs/Id"},
+        "tiers": {"$ref": "#/$defs/TierCapabilities"},
+        "requested_tier": {"enum": ["T0", "T1", "T2"]},
+        "selected_tier": {"anyOf": [{"enum": ["T0", "T1", "T2"]}, {"type": "null"}]},
+        "fallback_reason": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 500}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"selected_tier": {"const": "T0"}}},
+          "then": {"properties": {"tiers": {"properties": {"T0": {"properties": {"state": {"const": "READY"}}}}}}}
+        },
+        {
+          "if": {"properties": {"selected_tier": {"const": "T1"}}},
+          "then": {"properties": {
+            "requested_tier": {"enum": ["T1", "T2"]},
+            "tiers": {"properties": {"T1": {"properties": {"state": {"const": "READY"}}}}}
+          }}
+        },
+        {
+          "if": {"properties": {"selected_tier": {"const": "T2"}}},
+          "then": {"properties": {
+            "requested_tier": {"const": "T2"},
+            "tiers": {"properties": {"T2": {"properties": {"state": {"const": "READY"}}}}}
+          }}
+        },
+        {
+          "if": {"anyOf": [
+            {"properties": {"selected_tier": {"type": "null"}}},
+            {"properties": {"requested_tier": {"enum": ["T1", "T2"]}, "selected_tier": {"const": "T0"}}},
+            {"properties": {"requested_tier": {"const": "T2"}, "selected_tier": {"const": "T1"}}}
+          ]},
+          "then": {"properties": {"fallback_reason": {"type": "string"}}},
+          "else": {"properties": {"fallback_reason": {"type": "null"}}}
+        }
+      ]
+    },
+    "ModelResourceBudget": {
+      "type": "object",
+      "required": ["ram_bytes", "vram_bytes", "disk_bytes", "context_tokens"],
+      "properties": {
+        "ram_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "vram_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "disk_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "context_tokens": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+      },
+      "additionalProperties": false
+    },
+    "LocalModelAdapter": {
+      "type": "object",
+      "required": ["adapter", "model_id", "state", "observed_at", "reason", "resource_budget", "measurement"],
+      "properties": {
+        "adapter": {"enum": ["llama.cpp", "ollama"]},
+        "model_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "state": {"enum": ["NOT_AVAILABLE", "INCOMPATIBLE", "NEEDS_DOWNLOAD", "READY", "TESTED"]},
+        "observed_at": {"$ref": "#/$defs/Timestamp"},
+        "reason": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 500}, {"type": "null"}]},
+        "resource_budget": {"anyOf": [{"$ref": "#/$defs/ModelResourceBudget"}, {"type": "null"}]},
+        "measurement": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["startup_ms", "sample_tokens", "sample_ms", "receipt_id"],
+              "properties": {
+                "startup_ms": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                "sample_tokens": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+                "sample_ms": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+                "receipt_id": {"$ref": "#/$defs/Id"}
+              },
+              "additionalProperties": false
+            },
+            {"type": "null"}
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"state": {"const": "TESTED"}}},
+          "then": {"properties": {"model_id": {"$ref": "#/$defs/Id"}, "measurement": {"type": "object"}}}
+        },
+        {
+          "if": {"properties": {"state": {"enum": ["NOT_AVAILABLE", "INCOMPATIBLE", "NEEDS_DOWNLOAD", "READY"]}}},
+          "then": {"properties": {"measurement": {"type": "null"}}}
+        }
+      ]
+    },
+    "PackageProvenance": {
+      "type": "object",
+      "required": ["package_id", "source", "artifact_digest"],
+      "properties": {
+        "package_id": {"$ref": "#/$defs/Id"},
+        "source": {"type": "string", "minLength": 1, "maxLength": 500},
+        "artifact_digest": {"$ref": "#/$defs/Digest"}
+      },
+      "additionalProperties": false
+    },
+    "EnvironmentManifest": {
+      "type": "object",
+      "required": ["schema_version", "body", "digest"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "body": {
+          "type": "object",
+          "required": [
+            "observed_at",
+            "consent_scope",
+            "desired",
+            "actual",
+            "package_provenance",
+            "model_resource_budget",
+            "receipt_ids",
+            "drift_version"
+          ],
+          "properties": {
+            "observed_at": {"$ref": "#/$defs/Timestamp"},
+            "consent_scope": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["kind", "scope", "grant_id"],
+                  "properties": {
+                    "kind": {"const": "local_cli"},
+                    "scope": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "grant_id": {"type": "null"}
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": ["kind", "scope", "grant_id"],
+                  "properties": {
+                    "kind": {"const": "owner_grant"},
+                    "scope": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "grant_id": {"$ref": "#/$defs/Id"}
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "desired": {"$ref": "#/$defs/FeatureProfile"},
+            "actual": {
+              "type": "object",
+              "required": ["probe", "tiers", "local_models"],
+              "properties": {
+                "probe": {"$ref": "#/$defs/CapabilityProbe"},
+                "tiers": {"$ref": "#/$defs/TierCapabilities"},
+                "local_models": {"type": "array", "items": {"$ref": "#/$defs/LocalModelAdapter"}, "maxItems": 100}
+              },
+              "additionalProperties": false
+            },
+            "package_provenance": {"type": "array", "items": {"$ref": "#/$defs/PackageProvenance"}, "maxItems": 100},
+            "model_resource_budget": {"anyOf": [{"$ref": "#/$defs/ModelResourceBudget"}, {"type": "null"}]},
+            "receipt_ids": {
+              "type": "array",
+              "items": {"$ref": "#/$defs/Id"},
+              "maxItems": 100,
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "drift_version": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          },
+          "additionalProperties": false
+        },
+        "digest": {"$ref": "#/$defs/Digest"}
+      },
+      "additionalProperties": false
+    },
+    "InstallerPlan": {
+      "type": "object",
+      "required": [
+        "install_id",
+        "base_manifest_digest",
+        "plan_digest",
+        "profile_diff",
+        "changes",
+        "model_resource_budget",
+        "requested_privileges",
+        "reboot_possible",
+        "rollback",
+        "t0_fallback"
+      ],
+      "properties": {
+        "install_id": {"$ref": "#/$defs/Id"},
+        "base_manifest_digest": {"$ref": "#/$defs/Digest"},
+        "plan_digest": {"$ref": "#/$defs/Digest"},
+        "profile_diff": {"$ref": "#/$defs/FeatureProfileDiff"},
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["package", "license", "download_bytes", "disk_bytes", "target_scope"],
+            "properties": {
+              "package": {"$ref": "#/$defs/PackageProvenance"},
+              "license": {"type": "string", "minLength": 1, "maxLength": 500},
+              "download_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "disk_bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+              "target_scope": {"type": "string", "minLength": 1, "maxLength": 500}
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "model_resource_budget": {"anyOf": [{"$ref": "#/$defs/ModelResourceBudget"}, {"type": "null"}]},
+        "requested_privileges": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 500},
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "reboot_possible": {"type": "boolean"},
+        "rollback": {"type": "string", "minLength": 1, "maxLength": 500},
+        "t0_fallback": {"type": "string", "minLength": 1, "maxLength": 500}
+      },
+      "additionalProperties": false
+    },
+    "InstallerProgress": {
+      "type": "object",
+      "required": [
+        "install_id",
+        "work_id",
+        "operation_id",
+        "stage",
+        "status",
+        "manifest_digest",
+        "plan_digest",
+        "approval_receipt_id",
+        "receipt_ids",
+        "problem"
+      ],
+      "properties": {
+        "install_id": {"$ref": "#/$defs/Id"},
+        "work_id": {"$ref": "#/$defs/Id"},
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "stage": {"enum": ["DISCOVER", "PLAN", "APPROVE", "APPLY", "VERIFY"]},
+        "status": {"enum": ["PENDING", "RUNNING", "COMPLETED", "DENIED", "FAILED"]},
+        "manifest_digest": {"anyOf": [{"$ref": "#/$defs/Digest"}, {"type": "null"}]},
+        "plan_digest": {"anyOf": [{"$ref": "#/$defs/Digest"}, {"type": "null"}]},
+        "approval_receipt_id": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+        "receipt_ids": {"type": "array", "items": {"$ref": "#/$defs/Id"}, "maxItems": 100, "uniqueItems": true},
+        "problem": {"anyOf": [{"$ref": "#/$defs/WorkProblem"}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"stage": {"enum": ["PLAN", "APPROVE", "APPLY", "VERIFY"]}}},
+          "then": {"properties": {"manifest_digest": {"$ref": "#/$defs/Digest"}}}
+        },
+        {
+          "if": {"properties": {"stage": {"enum": ["APPROVE", "APPLY", "VERIFY"]}}},
+          "then": {"properties": {"plan_digest": {"$ref": "#/$defs/Digest"}}}
+        },
+        {
+          "if": {"properties": {"stage": {"enum": ["APPLY", "VERIFY"]}}},
+          "then": {"properties": {"approval_receipt_id": {"$ref": "#/$defs/Id"}}}
+        },
+        {
+          "if": {"properties": {"status": {"enum": ["DENIED", "FAILED"]}}},
+          "then": {"properties": {"problem": {"$ref": "#/$defs/WorkProblem"}}}
+        }
+      ]
+    },
+    "PhonePrincipal": {
+      "type": "object",
+      "required": ["principal_id", "realm_id", "kind", "state", "paired_at", "key_id"],
+      "properties": {
+        "principal_id": {"$ref": "#/$defs/Id"},
+        "realm_id": {"$ref": "#/$defs/Id"},
+        "kind": {"const": "paired_phone"},
+        "state": {"enum": ["PAIRED", "DISCONNECTED", "REVOKED"]},
+        "paired_at": {"$ref": "#/$defs/Timestamp"},
+        "key_id": {"$ref": "#/$defs/Id"}
+      },
+      "additionalProperties": false
+    },
+    "PhoneApprovalChallenge": {
+      "type": "object",
+      "required": [
+        "challenge_id",
+        "principal_id",
+        "work_id",
+        "operation_id",
+        "effect_digest",
+        "scope",
+        "realm_id",
+        "node_id",
+        "expires_at",
+        "nonce"
+      ],
+      "properties": {
+        "challenge_id": {"$ref": "#/$defs/Id"},
+        "principal_id": {"$ref": "#/$defs/Id"},
+        "work_id": {"$ref": "#/$defs/Id"},
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "effect_digest": {"$ref": "#/$defs/Digest"},
+        "scope": {"type": "string", "minLength": 1, "maxLength": 500},
+        "realm_id": {"$ref": "#/$defs/Id"},
+        "node_id": {"$ref": "#/$defs/Id"},
+        "expires_at": {"$ref": "#/$defs/Timestamp"},
+        "nonce": {"$ref": "#/$defs/SessionProof"}
+      },
+      "additionalProperties": false
+    },
+    "PhoneApprovalDecision": {
+      "type": "object",
+      "required": ["decision_operation_id", "challenge", "decision"],
+      "properties": {
+        "decision_operation_id": {"$ref": "#/$defs/OperationId"},
+        "challenge": {"$ref": "#/$defs/PhoneApprovalChallenge"},
+        "decision": {"enum": ["approve", "deny"]}
+      },
+      "additionalProperties": false
+    },
+    "T0ProbeWork": {
+      "type": "object",
+      "required": [
+        "work_id",
+        "operation_id",
+        "status",
+        "reason",
+        "output_digest",
+        "intent_receipt_id",
+        "result_receipt_id"
+      ],
+      "properties": {
+        "work_id": {"$ref": "#/$defs/Id"},
+        "operation_id": {"$ref": "#/$defs/OperationId"},
+        "status": {"enum": ["completed", "denied", "failed"]},
+        "reason": {"anyOf": [{"enum": ["feature_off", "probe_failed"]}, {"type": "null"}]},
+        "output_digest": {"anyOf": [{"$ref": "#/$defs/Digest"}, {"type": "null"}]},
+        "intent_receipt_id": {"$ref": "#/$defs/Id"},
+        "result_receipt_id": {"$ref": "#/$defs/Id"}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "completed"}}},
+          "then": {"properties": {"reason": {"type": "null"}, "output_digest": {"$ref": "#/$defs/Digest"}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "denied"}}},
+          "then": {"properties": {"reason": {"const": "feature_off"}, "output_digest": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "failed"}}},
+          "then": {"properties": {"reason": {"const": "probe_failed"}, "output_digest": {"type": "null"}}}
+        }
+      ]
+    },
+    "T0ProbeOutput": {
+      "type": "object",
+      "required": ["work", "manifest"],
+      "properties": {
+        "work": {"$ref": "#/$defs/T0ProbeWork"},
+        "manifest": {"anyOf": [{"$ref": "#/$defs/EnvironmentManifest"}, {"type": "null"}]}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"work": {"properties": {"status": {"const": "completed"}}}}},
+          "then": {"properties": {"manifest": {"$ref": "#/$defs/EnvironmentManifest"}}}
+        },
+        {
+          "if": {"properties": {"work": {"properties": {"status": {"enum": ["denied", "failed"]}}}}},
+          "then": {"properties": {"manifest": {"type": "null"}}}
+        }
+      ]
+    },
+    "T0ProbeReceipt": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["phase", "receipt_id", "work_id", "operation_id", "at", "scope", "profile_digest"],
+          "properties": {
+            "phase": {"const": "intent"},
+            "receipt_id": {"$ref": "#/$defs/Id"},
+            "work_id": {"$ref": "#/$defs/Id"},
+            "operation_id": {"$ref": "#/$defs/OperationId"},
+            "at": {"$ref": "#/$defs/Timestamp"},
+            "scope": {"type": "string", "minLength": 1, "maxLength": 500},
+            "profile_digest": {"$ref": "#/$defs/Digest"}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["phase", "receipt_id", "work_id", "operation_id", "at", "output"],
+          "properties": {
+            "phase": {"const": "result"},
+            "receipt_id": {"$ref": "#/$defs/Id"},
+            "work_id": {"$ref": "#/$defs/Id"},
+            "operation_id": {"$ref": "#/$defs/OperationId"},
+            "at": {"$ref": "#/$defs/Timestamp"},
+            "output": {"$ref": "#/$defs/T0ProbeOutput"}
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package new4.fabric.v1;
+
+// Read-only mirror of the fabric router's new4_fabric_status tool. Executes nothing on any node.
+service FabricService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  string realm = 1;
+  string hub = 2;
+  string router_version = 3;
+  string host = 4;
+  repeated NodeStatus nodes = 5;
+}
+
+message NodeStatus {
+  string node = 1;
+  bool reachable = 2;
+  // Measured MCP ping round-trip; unset when unreachable.
+  optional double rtt_ms = 3;
+  string transport = 4;
+  uint32 process_starts = 5;
+}

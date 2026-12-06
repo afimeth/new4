@@ -1,0 +1,17 @@
+# Public edition: names of maintainers' machines and identities. Any match fails CI.
+\bmsi-dondi\b
+\bberivan\b
+\bps4arch\b
+\bapache-jarv\b
+\bdndair\b
+\bdondi\b
+\bANILDND\b
+\banilc\b
+dondurmac
+@gmail\.com
+\.ts\.net\b
+\bjarv\b
+gingerjarv
+bluejarv
+codexjarv
+personal-alexandria

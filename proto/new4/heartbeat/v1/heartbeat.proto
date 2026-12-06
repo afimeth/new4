@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package new4.heartbeat.v1;
+
+import "new4/common/v1/node.proto";
+
+// Liveness signal for Orkestral, the single writer of heartbeat.db. Sources (Realmdoor, k3s Node
+// conditions, ...) report here; they never write heartbeat.db themselves.
+service HeartbeatService {
+  rpc Report(ReportRequest) returns (ReportResponse);
+}
+
+message ReportRequest {
+  new4.common.v1.NodeRef node = 1;
+  string boot_id = 2;
+  // Monotonic per boot; a lower epoch than the stored one is refused.
+  uint64 lease_epoch = 3;
+  // Where the observation came from, e.g. "realmdoor", "k3s-node".
+  string source = 4;
+  string observed_at = 5;
+}
+
+message ReportResponse {
+  // PASS or STALE, as the heartbeat.db freshness view computes it.
+  string freshness = 1;
+}

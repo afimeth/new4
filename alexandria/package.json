@@ -1,0 +1,1 @@
+{"name":"new4-alexandria","version":"0.1.0","private":true,"type":"module","description":"Brick B4: time.db, heartbeat.db, consciousness.db. Not a canon writer; no writer authentication yet.","bin":{"alexandria":"bin/alexandria.mjs"},"scripts":{"test":"node --test test/"},"engines":{"node":">=22.13"}}

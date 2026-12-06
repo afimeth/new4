@@ -1,0 +1,52 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Node tests
+        run: node --test $(find . -name '*.test.mjs' -not -path '*/node_modules/*' -not -path './target/*')
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: protoc (new4-proto build.rs)
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - name: Rust tests
+        run: cargo test --locked
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scanner self-tests
+        run: sh scan/secret-scan.test.sh
+      - name: Tree scan (public edition: secrets and author identifiers fail; generic test fixtures allowed)
+        run: |
+          sh scan/secret-scan.sh --tree --privacy scan/privacy-terms.txt > scan.out 2>&1 || true
+          cat scan.out
+          if grep -E '^[^ ]+:[0-9]+ ' scan.out | grep -v '^scan/privacy-terms.txt:' | grep -vE ' privacy-(home|lan|tailnet) '; then
+            echo "::error::secret-scan found secrets or author identifiers"; exit 1
+          fi
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean node (fresh container, networking disabled)
+        run: sh tests/acceptance/clean-node.sh
+      - name: House-and-rooms lab (up, prove, chaos, prove, realms, heartbeat, credentials, down)
+        run: sh tests/acceptance/lab.sh

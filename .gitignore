@@ -1,0 +1,24 @@
+# Never commit node secrets, runtime state or captures
+**/config/node.json
+**/config/node.token
+**/config/*.key
+**/config/router.json
+**/config/tunnel*.json
+**/config/tunnel*.yaml
+**/state/
+**/work/
+*.token
+*.pem
+.env
+.env.*
+node_modules/
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+!**/fixtures/**/*.db
+
+# Rust build output and the lab runtime keys
+target/
+lab/.runtime/

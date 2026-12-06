@@ -1,0 +1,10 @@
+{
+  "name": "new4-receipt-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "receipt-adapter converting verified Realmdoor receipt chains into Alexandria time.db events",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

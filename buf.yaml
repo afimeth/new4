@@ -1,0 +1,10 @@
+# New4 gRPC contracts. Lint/format/breaking only; Rust codegen runs in crates/new4-proto/build.rs (no network, no BSR).
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

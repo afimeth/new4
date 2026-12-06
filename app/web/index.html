@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New4U.OS</title>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <p class="brand">New4U.OS</p>
+      <div class="health" id="health" data-state="checking" role="status">
+        <span class="health-dot" aria-hidden="true"></span>
+        <span id="health-text">Connecting…</span>
+      </div>
+    </header>
+
+    <section class="composer" aria-labelledby="title">
+      <h1 id="title">Work on this computer</h1>
+      <form id="connect" method="post" hidden>
+        <label for="proof-input">Launcher code</label>
+        <p id="connect-help">Paste the one-time code shown in the terminal that started this app.</p>
+        <div class="input-row">
+          <input id="proof-input" type="password" autocomplete="off" required maxlength="128" aria-describedby="connect-help">
+          <button type="submit">Connect</button>
+        </div>
+      </form>
+      <form id="compose" method="post" hidden>
+        <label for="prompt">What would you like to do?</label>
+        <div class="input-row">
+          <input id="prompt" type="text" maxlength="4000" autocomplete="off" required aria-describedby="scope">
+          <button type="submit">Run task</button>
+        </div>
+        <p class="suggestion">Try <button type="button" id="suggested">Check what this computer can safely do</button></p>
+        <p id="scope">The check reads system information, memory, storage space, and virtual machine indicators. The result and its proof are recorded on this computer.</p>
+      </form>
+      <p id="notice" class="notice" role="status"></p>
+      <noscript><p>Turn on JavaScript to connect and run the computer check.</p></noscript>
+    </section>
+
+    <section class="work" id="work" aria-labelledby="work-title" hidden>
+      <div class="work-heading">
+        <h2 id="work-title">Current task</h2>
+        <p id="work-state" data-state="queued" role="status"></p>
+      </div>
+      <p id="work-message" hidden></p>
+      <p id="work-result" hidden></p>
+      <details class="proof">
+        <summary>Proof of work</summary>
+        <p id="proof-message"></p>
+        <ol id="timeline"></ol>
+        <details id="json-details" hidden>
+          <summary>Details (JSON)</summary>
+          <pre id="proof-json"></pre>
+        </details>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

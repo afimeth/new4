@@ -1,0 +1,142 @@
+{
+  "schema": "new4.environment.manifest/1",
+  "generated": "2026-11-21",
+  "imported": [
+    {
+      "path": "realmdoor/src/realmdoor.mjs",
+      "origin": "reference deployment: new4/gateway/src/realmdoor.mjs",
+      "origin_sha256": "8d98f8358ce6799968a9a64ca5f469555f2b2c929b1f6fe346db62b3b006e5b4",
+      "repo_sha256": "1e1486f9502e0afb9a2e374aead52c3398d4ac55a058dba0a1201f743631f396",
+      "identical": false,
+      "note": "MODIFIED: realm name is a parameter (was a fixed owner realm); state directory is created on first start; receipt chain verified at start (chain_broken), /v1/call and HTTP refusals receipted, denied receipts coalesced per window, error receipts carry a safe operation_id; B3: credential store, signature v2, boot floor, loopback-only bearer in strict mode, authorize() in execute(), act-as, query refusal, redacted receipts, --cred/--asko CLI, --stdio --as"
+    },
+    {
+      "path": "realmdoor/src/native-commander.mjs",
+      "origin": "reference deployment: new4/gateway/src/native-commander.mjs",
+      "origin_sha256": "72fb2015680e408810b5ab43372fe51d332f811dfaa095d4ee8991862b793f98",
+      "repo_sha256": "9556711514cdd299bcda8266afe45e43408f1f32eb937ba65d620a26bb9983e2",
+      "identical": false,
+      "note": "MODIFIED: write-error results stored for replay keep only the error code for system errors (no host filesystem paths); B3: child env scrub, command_sha256 in shell receipts, wider sensitive paths, peer JSON-RPC errors"
+    },
+    {
+      "path": "realmdoor/src/signed-client.mjs",
+      "origin": "reference deployment: new4/gateway/src/signed-client.mjs",
+      "origin_sha256": "bd1c90c74ff4eb16aa94d74955d0b9d2e83e8edce4963b788ac72bed93b1ce3d",
+      "repo_sha256": "461df0c2852c4519e0dcda99476ea77d2cc78d1bfaf5529d5e114d4a9f59660f",
+      "identical": false,
+      "note": "MODIFIED (B3): signature v2 (audience, realm), sidecar key metadata, URLs with a query or fragment refused"
+    },
+    {
+      "path": "realmdoor/package.json",
+      "origin": "reference deployment: new4/gateway/package.json",
+      "origin_sha256": "553c7a6979adbd5eb4909cbb5a0736fc5a4c6169ab9872d728e70ea2b432c35a",
+      "repo_sha256": "6538645dbff89608e32775e51d3477027d7c5406ba5a88e236782c8ee5775d68",
+      "identical": false,
+      "note": "MODIFIED: description no longer names an owner edition; B3: test script path fixed (test/)"
+    },
+    {
+      "path": "realmdoor/deploy/install-user-service.py",
+      "origin": "reference deployment: new4/gateway/deploy/install-user-service.py",
+      "origin_sha256": "cd2e83a636e85cfc416c7e209fc98a6df7af00800538a0bc25f8347516dfbdda",
+      "repo_sha256": "ab0c57ae17f457f2765df45df06a3267ee169cda343c52e0d2f02c6a86dd05ae",
+      "identical": false,
+      "note": "MODIFIED: unit description no longer names the owner; superseded by install/install.sh"
+    },
+    {
+      "path": "fabric/src/fabric-router.mjs",
+      "origin": "reference deployment: new4/fabric/src/fabric-router.mjs",
+      "origin_sha256": "21db50977af717031b56d98bd2a048a6e17b4dfa798de11303ea3edd6cb8e41f",
+      "repo_sha256": "eea11d4d4cdeedd769d23c7ea840a27659bc41d79c071532a5d4c48da8efe4a1",
+      "identical": false,
+      "note": "REWRITTEN as 0.5.0: realm and nodes come only from config (a new4ctl nodes file or a router config); no built-in node names; wrong_realm / unknown_node / invalid_target_uri refusals; gateway identity checked at connect; the owner special cases are config (dedicated nodes) shown in fabric/profiles/owner-mesh/"
+    },
+    {
+      "path": "fabric/tests/route.test.mjs",
+      "origin": "reference deployment: new4/fabric/tests/route.test.mjs",
+      "origin_sha256": "09d65daa8b18dfd7fa621894464c967518e7773b163f6696c61732bafbe142e5",
+      "repo_sha256": "a1e7ee53929dfab452472a851d7e946a554486973a6472f750f42c6bc2d25a15",
+      "identical": false,
+      "note": "REWRITTEN: neutral fixtures (realm alpha, nodes a1, a2); every 0.4 routing behaviour kept, translated; negative and config tests added"
+    }
+  ],
+  "written_for_this_repo": [
+    {
+      "path": "install/install.sh",
+      "sha256": "7c2f1a804cb3387304f7c37d2e5d15d5ddfcfbe8aaf1bccc6e0aa40f9bdbf827"
+    },
+    {
+      "path": "health/new4-health.sh",
+      "sha256": "da6d171a7d22d81894a7702004b897fa717ed5624de98a762f9af702b7eabdf2"
+    },
+    {
+      "path": "health/verify-receipts.mjs",
+      "sha256": "a2c16db79d4e42267335269842472c2d8dcac68c467edefa632d75aab4f3c8ab"
+    },
+    {
+      "path": "tests/acceptance/clean-node.sh",
+      "sha256": "1d85bb3d9cfd61463438e8f7b2da671d881c0f8c854ad3b753adb740b2fb66bb"
+    },
+    {
+      "path": "realmdoor/src/chain.mjs",
+      "sha256": "b1bbe231ee0a070e9a76057b978af80fa34637cdcc38d567f2da11794de87408"
+    },
+    {
+      "path": "realmdoor/src/credentials.mjs",
+      "sha256": "a799e50462941508367bb0090641c2c0b31800d70b0c00609b62a506bb44fd07"
+    },
+    {
+      "path": "realmdoor/test/credentials.test.mjs",
+      "sha256": "2d71bafee71f3a10b0d012112be2ee947f78c7fd70b58f256b94a2a0feed43f8"
+    },
+    {
+      "path": "tests/acceptance/credentials.sh",
+      "sha256": "8fbedf5eb4993c86ca085c589d6595d3f76e924187ce8a57848dae08973db407"
+    },
+    {
+      "path": "scan/secret-scan.sh",
+      "sha256": "6f808b7cf4f807b57591c6ae161c2b9797f1157fa752ae4356ac05c803b6a56a"
+    },
+    {
+      "path": "scan/secret-scan.mjs",
+      "sha256": "f079e21e3dda7a04f3bb91db1ecb9ae820be97218734dedaa3a7ae0a565029d7"
+    },
+    {
+      "path": "scan/secret-scan.test.sh",
+      "sha256": "2c82348811189d0292f900e5c7656a2a261c43016aaff324cc1e89797e26c7d7"
+    },
+    {
+      "path": "scan/allow.txt",
+      "sha256": "00739a47307bd443cf9ab119ea483c9091c2060013ebab7dda60f44918733586"
+    },
+    {
+      "path": "receipt-adapter/package.json",
+      "sha256": "ad8d1a9c28be63526116124b03f42ccb5b51875ffb13a26309814f38b7b3b46d"
+    },
+    {
+      "path": "receipt-adapter/README.md",
+      "sha256": "a93bf797eb2a1d9a68e0a6d9caf3800998b1a421e1d5b8576e561c50fa4f8b6b"
+    },
+    {
+      "path": "receipt-adapter/src/adapter.mjs",
+      "sha256": "4f37675ecb1b032c63f7ed72b72387d1f4da7248fcdb8f0a1babb6a35c7f6e57"
+    },
+    {
+      "path": "receipt-adapter/bin/receipt-adapter.mjs",
+      "sha256": "1b99ffea75960692169ac2c559bbf210e48c9afea27b649796e36bdc40589d44"
+    },
+    {
+      "path": "receipt-adapter/test/adapter.test.mjs",
+      "sha256": "c299ddf41b45ec99a2a185727159e4229328de1668e055b82c0093374270ced4"
+    },
+    {
+      "path": "docs/GLOSSARY.md",
+      "sha256": "bc418db004f56827445ddf6b0b71f2632110372c42dece25a34f6955d5853827"
+    }
+  ],
+  "not_imported": [
+    "node configs and tokens",
+    "tunnel profiles",
+    "runtime state and real receipts",
+    "Personal Alexandria corpus (430 MB, separate trust domain)"
+  ]
+}
