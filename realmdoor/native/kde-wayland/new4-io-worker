@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""New4 persistent Wayland I/O worker (KDE/KWin).
+
+The gateway keeps one of these running and talks JSON lines over stdin/stdout:
+  {"id":1,"op":"capture","path":"/abs/out.png"} -> {"id":1,"ok":true,"result":{...}}
+  {"id":2,"op":"pointer"}                        -> {"id":2,"ok":true,"result":{"x":..,"y":..}}
+  {"id":3,"op":"move","x":100,"y":200}           -> {"id":3,"ok":true,"result":{verified move}}
+Errors come back as {"id":..,"ok":false,"error":"..."}. One request at a time.
+
+Why: on slow CPUs (PS4 Jaguar) per-call python/gi/ydotool start-up dominated latency.
+Here gi, the session bus and the ydotoold socket are opened once; relative motion is
+written straight to ydotoold as input_event records (same protocol as the ydotool
+client), and PNG compression runs on all cores as one valid zlib stream.
+"""
+import fcntl, json, os, pathlib, socket, struct, sys, threading, time, uuid, zlib
+from concurrent.futures import ThreadPoolExecutor
+import gi
+gi.require_version('Gio', '2.0')
+from gi.repository import Gio, GLib
+
+RUNTIME = pathlib.Path(os.environ.get('XDG_RUNTIME_DIR', '/run/user/1000'))
+YDOTOOL_SOCKET = os.environ.get('YDOTOOL_SOCKET', str(RUNTIME / '.ydotool_socket'))
+LIVE_FILE = RUNTIME / 'new4-kwin-pointer.json'
+LIVE_MAX_AGE = 5.0
+SURFACE_W, SURFACE_H = int(os.environ.get('NEW4_SURFACE_W', 1920)), int(os.environ.get('NEW4_SURFACE_H', 1080))
+POOL = ThreadPoolExecutor(max_workers=max(1, min(8, os.cpu_count() or 1)))
+FORMATS = {16: (4, (0, 1, 2)), 17: (4, (0, 1, 2)), 18: (4, (0, 1, 2)), 4: (4, (2, 1, 0)), 5: (4, (2, 1, 0)), 6: (4, (2, 1, 0))}
+BUS = Gio.bus_get_sync(Gio.BusType.SESSION)
+_ydo = None
+
+
+# ---------- capture ----------
+def grab():
+    r, w = os.pipe()
+    chunks = []
+    reader = threading.Thread(target=lambda: chunks.extend(iter(lambda: os.read(r, 1 << 20), b'')), daemon=True)
+    reader.start()
+    fds = Gio.UnixFDList.new(); idx = fds.append(w); os.close(w)
+    opts = {'include-cursor': GLib.Variant('b', True), 'native-resolution': GLib.Variant('b', True)}
+    try:
+        res, _ = BUS.call_with_unix_fd_list_sync('org.kde.KWin', '/org/kde/KWin/ScreenShot2', 'org.kde.KWin.ScreenShot2',
+                                                 'CaptureWorkspace', GLib.Variant('(a{sv}h)', (opts, idx)),
+                                                 GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 5000, fds, None)
+    finally:
+        del fds
+    reader.join(5); os.close(r)
+    return res.unpack()[0], b''.join(chunks)
+
+
+def parallel_zlib(data, level=1, parts=None):
+    """One zlib stream from independently deflated slices (sync-flushed, last one finished)."""
+    parts = parts or POOL._max_workers
+    if parts <= 1 or len(data) < (1 << 20):
+        return zlib.compress(data, level)
+    step = -(-len(data) // parts)
+    slices = [data[i:i + step] for i in range(0, len(data), step)]
+    def deflate(k):
+        c = zlib.compressobj(level, zlib.DEFLATED, -15)
+        return c.compress(slices[k]) + c.flush(zlib.Z_FINISH if k == len(slices) - 1 else zlib.Z_SYNC_FLUSH)
+    body = b''.join(POOL.map(deflate, range(len(slices))))
+    return b'\x78\x01' + body + struct.pack('>I', zlib.adler32(data) & 0xffffffff)
+
+
+def capture(path, out='png', quality=70):
+    t0 = time.monotonic()
+    meta, raw = grab()
+    t1 = time.monotonic()
+    w, h, stride, fmt = meta['width'], meta['height'], meta['stride'], meta['format']
+    if fmt not in FORMATS: raise ValueError(f'unsupported QImage format {fmt}')
+    bpp, (ro, go, bo) = FORMATS[fmt]
+    if len(raw) < stride * h: raise ValueError('short frame')
+    if out == 'jpeg':
+        # Preview: lossy JPEG at native resolution (same coordinates as the full PNG).
+        from PIL import Image
+        img = Image.frombuffer('RGB', (w, h), raw, 'raw', 'RGBX' if fmt in (16, 17, 18) else 'BGRX', stride, 1)
+        t2 = time.monotonic()
+        tmp = path + '.part'
+        img.save(tmp, 'JPEG', quality=quality)
+        os.chmod(tmp, 0o600); os.replace(tmp, path)
+        return {'backend': 'kwin-screenshot2', 'format': 'jpeg', 'width': w, 'height': h, 'bytes': os.path.getsize(path),
+                'grab_ms': round((t1 - t0) * 1000), 'convert_ms': round((t2 - t1) * 1000), 'encode_ms': round((time.monotonic() - t2) * 1000)}
+    if stride != w * bpp: raw = b''.join(raw[y * stride:y * stride + w * bpp] for y in range(h))
+    if fmt in (16, 17, 18):
+        # RGBX/RGBA8888 is already PNG RGBA byte order (X is 0xFF): only add the per-row filter byte.
+        ctype, row = 6, w * 4
+        filtered = bytearray((row + 1) * h); view = memoryview(filtered); src = memoryview(raw)
+        for y in range(h):
+            view[y * (row + 1) + 1:(y + 1) * (row + 1)] = src[y * row:(y + 1) * row]
+    else:
+        ctype, row = 2, w * 3
+        filtered = bytearray((row + 1) * h); view = memoryview(filtered)
+        for y in range(h):
+            src = raw[y * w * bpp:(y + 1) * w * bpp]
+            line = view[y * (row + 1) + 1:(y + 1) * (row + 1)]
+            line[0::3] = src[ro::bpp]; line[1::3] = src[go::bpp]; line[2::3] = src[bo::bpp]
+    t2 = time.monotonic()
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    png = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, ctype, 0, 0, 0))
+           + chunk(b'IDAT', parallel_zlib(bytes(filtered))) + chunk(b'IEND', b''))
+    tmp = path + '.part'
+    with open(tmp, 'wb') as f: f.write(png)
+    os.chmod(tmp, 0o600); os.replace(tmp, path)
+    return {'backend': 'kwin-screenshot2', 'format': 'png', 'width': w, 'height': h, 'bytes': len(png), 'grab_ms': round((t1 - t0) * 1000),
+            'convert_ms': round((t2 - t1) * 1000), 'encode_ms': round((time.monotonic() - t2) * 1000)}
+
+
+# ---------- pointer ----------
+def live(after=None, wait=0.0):
+    until = time.monotonic() + wait
+    while True:
+        try:
+            s = json.loads(LIVE_FILE.read_text())
+            if s.get('tag') == 'live' and time.time() - s.get('alive_at', 0) < LIVE_MAX_AGE and (after is None or s.get('time', 0) > after):
+                return {'x': s['x'], 'y': s['y']}
+        except (OSError, ValueError, KeyError): pass
+        if time.monotonic() >= until: return None
+        time.sleep(.003)
+
+
+def kwin(method, args, sig, path='/Scripting', iface='org.kde.kwin.Scripting'):
+    return BUS.call_sync('org.kde.KWin', path, iface, method, GLib.Variant(sig, args) if sig else None, None,
+                         Gio.DBusCallFlags.NONE, 1500, None)
+
+
+def pos_query():
+    """Fallback: one-shot KWin script (same mechanism as new4-pointer)."""
+    tag = uuid.uuid4().hex; name = 'new4cursor_' + tag; script = RUNTIME / (name + '.js')
+    script.write_text('callDBus("org.new4.Cursor","/org/new4/Cursor","org.new4.Cursor","Report",JSON.stringify({x:workspace.cursorPos.x,y:workspace.cursorPos.y,tag:"' + tag + '"}));')
+    loaded = False
+    try:
+        sid = kwin('loadScript', (str(script), name), '(ss)').unpack()[0]
+        if sid < 0: raise RuntimeError('KWin script load failed')
+        loaded = True
+        kwin('run', None, None, path=f'/Scripting/Script{sid}', iface='org.kde.kwin.Script')
+        until = time.monotonic() + .8
+        while time.monotonic() < until:
+            try:
+                s = json.loads(LIVE_FILE.read_text())
+                if s.get('tag') == tag: return {'x': s['x'], 'y': s['y']}
+            except (OSError, ValueError): pass
+            time.sleep(.01)
+        raise RuntimeError('fresh cursor telemetry unavailable')
+    finally:
+        if loaded:
+            try: kwin('unloadScript', (name,), '(s)')
+            except Exception: pass
+        script.unlink(missing_ok=True)
+
+
+def pos(after=None, wait=0.0):
+    return live(after, wait) or pos_query()
+
+
+# ---------- move ----------
+def rel(dx, dy):
+    global _ydo
+    if _ydo is None:
+        _ydo = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); _ydo.connect(YDOTOOL_SOCKET)
+    ev = lambda t, c, v: _ydo.send(struct.pack('llHHi', 0, 0, t, c, v))
+    try:
+        if dx: ev(2, 0, dx)  # EV_REL REL_X
+        if dy: ev(2, 1, dy)  # EV_REL REL_Y
+        ev(0, 0, 0)          # EV_SYN SYN_REPORT
+    except OSError:
+        _ydo.close(); _ydo = None; raise
+
+
+def click(button='left'):
+    """Press+release like `ydotool click 0xC0/0xC1`: EV_KEY BTN_LEFT/BTN_RIGHT, each followed by SYN."""
+    global _ydo
+    code = 0x111 if button == 'right' else 0x110
+    if _ydo is None:
+        _ydo = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); _ydo.connect(YDOTOOL_SOCKET)
+    for t, c, v in ((1, code, 1), (0, 0, 0), (1, code, 0), (0, 0, 0)):
+        _ydo.send(struct.pack('llHHi', 0, 0, t, c, v))
+    return {'clicked': button, 'driver': 'ydotoold-socket'}
+
+
+def _move_logical(tx, ty):
+    lock = open(RUNTIME / 'new4-pointer.lock', 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # same lock as new4-pointer
+    try:
+        initial = last = pos()
+        gain = 1.0  # flat accel profile => 1 unit = 1 px; corrected from observed motion
+        for i in range(32):
+            dx, dy = tx - last['x'], ty - last['y']
+            if dx == 0 and dy == 0:
+                return {'initial': initial, 'target': {'x': tx, 'y': ty}, 'actual': last, 'iterations': i, 'gain': round(gain, 3), 'verified': True, 'driver': 'ydotoold-socket'}
+            ux = max(-2000, min(2000, round(dx / gain))) or (1 if dx > 0 else -1)
+            uy = max(-2000, min(2000, round(dy / gain))) or (1 if dy > 0 else -1 if dy < 0 else 0)
+            if dx == 0: ux = 0
+            before = last; moved_at = time.time()
+            rel(ux, uy)
+            last = pos(after=moved_at, wait=.15)
+            sent, seen = (ux, last['x'] - before['x']) if abs(ux) >= abs(uy) else (uy, last['y'] - before['y'])
+            if sent and seen and (seen > 0) == (sent > 0):
+                gain = max(.25, min(4.0, seen / sent))
+        raise RuntimeError('target not reached: ' + json.dumps(last))
+    finally:
+        lock.close()
+
+
+
+# ---------- multi-monitor geometry (2026-11-19) ----------
+# Capture is KWin CaptureWorkspace at native resolution: the whole workspace bounding box rendered
+# at one factor S (= capture width / logical width, i.e. the largest output scale). Cursor reads and
+# relative moves live in KWin logical coordinates. Clients only ever see capture pixels.
+_LAYOUT = {'t': 0.0, 'v': None}
+LAST = {'w': None, 'h': None}
+
+def layout():
+    if _LAYOUT['v'] is not None and time.monotonic() - _LAYOUT['t'] < 5: return _LAYOUT['v']
+    import subprocess
+    outs = []
+    try:
+        r = subprocess.run(['kscreen-doctor', '-j'], capture_output=True, text=True, timeout=3,
+                           env=dict(os.environ, XDG_RUNTIME_DIR=str(RUNTIME)))
+        for o in json.loads(r.stdout).get('outputs', []):
+            if o.get('enabled') is False: continue
+            m = [x for x in o.get('modes', []) if x.get('id') == o.get('currentModeId')]
+            if not m: continue
+            sc = float(o.get('scale') or 1)
+            outs.append((o['pos']['x'], o['pos']['y'], m[0]['size']['width'] / sc, m[0]['size']['height'] / sc, sc))
+    except Exception:
+        outs = []
+    _LAYOUT.update(t=time.monotonic(), v=outs)
+    return outs
+
+def frame():
+    outs = layout()
+    if not outs: return None
+    x0 = min(o[0] for o in outs); y0 = min(o[1] for o in outs)
+    x1 = max(o[0] + o[2] for o in outs)
+    s = LAST['w'] / (x1 - x0) if LAST['w'] else max(o[4] for o in outs)
+    return outs, x0, y0, s
+
+def to_logical(px, py):
+    f = frame()
+    if not f:
+        if not (0 <= px < SURFACE_W and 0 <= py < SURFACE_H): raise ValueError('outside configured surface')
+        return px, py
+    outs, x0, y0, s = f
+    lx, ly = x0 + px / s, y0 + py / s
+    hit = next((o for o in outs if o[0] <= lx < o[0] + o[2] and o[1] <= ly < o[1] + o[3]), None)
+    if not hit: raise ValueError('outside every monitor (gap between outputs)')
+    return (min(max(round(lx), hit[0]), int(hit[0] + hit[2]) - 1), min(max(round(ly), hit[1]), int(hit[1] + hit[3]) - 1))
+
+def to_capture(p):
+    f = frame()
+    if not f: return p
+    _, x0, y0, s = f
+    return {'x': round((p['x'] - x0) * s), 'y': round((p['y'] - y0) * s), 'logical': {'x': p['x'], 'y': p['y']}}
+
+def move(px, py):
+    lx, ly = to_logical(px, py)
+    r = _move_logical(lx, ly)
+    r['capture_target'] = {'x': px, 'y': py}
+    return r
+
+def handle(q):
+    op = q.get('op')
+    if op == 'capture':
+        r = capture(str(q['path']), 'jpeg' if q.get('format') == 'jpeg' else 'png', max(30, min(95, int(q.get('quality', 70)))))
+        LAST.update(w=r.get('width'), h=r.get('height')); return r
+    if op == 'pointer': return to_capture(pos())
+    if op == 'move': return move(int(q['x']), int(q['y']))
+    if op == 'click': return click('right' if q.get('button') == 'right' else 'left')
+    if op == 'ping': return {'pid': os.getpid()}
+    raise ValueError('unsupported op')
+
+
+def main():
+    for line in sys.stdin:
+        try: q = json.loads(line)
+        except ValueError: continue
+        try: out = {'id': q.get('id'), 'ok': True, 'result': handle(q)}
+        except Exception as e: out = {'id': q.get('id'), 'ok': False, 'error': str(e)[:300]}
+        sys.stdout.write(json.dumps(out) + '\n'); sys.stdout.flush()
+
+
+if __name__ == '__main__':
+    main()

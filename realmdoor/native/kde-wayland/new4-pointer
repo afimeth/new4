@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Bounded KWin DBus cursor query and verified relative ydotool positioning.
+
+Fast path: the new4-cursor daemon keeps a live KWin script that reports every
+cursor change to new4-kwin-pointer.json (tag "live", heartbeat alive_at).
+If that is stale or missing, fall back to a one-shot KWin script query."""
+import fcntl, json, os, pathlib, subprocess, sys, time, uuid
+E = os.environ.copy()
+E.update(XDG_RUNTIME_DIR='/run/user/1000', DBUS_SESSION_BUS_ADDRESS='unix:path=/run/user/1000/bus', YDOTOOL_SOCKET='/run/user/1000/.ydotool_socket')
+RUNTIME = pathlib.Path(E['XDG_RUNTIME_DIR'])
+DEADLINE = time.monotonic() + 12
+def run(args):
+    left = DEADLINE - time.monotonic()
+    if left <= 0: raise TimeoutError('pointer deadline')
+    return subprocess.run(args, env=E, check=True, capture_output=True, text=True, timeout=min(1.5, left))
+LIVE_MAX_AGE = 5.0  # seconds since the daemon last confirmed its live KWin script
+def live(after=None, wait=0.0):
+    until = time.monotonic() + wait
+    while True:
+        try:
+            s = json.loads((RUNTIME / 'new4-kwin-pointer.json').read_text())
+            if s.get('tag') == 'live' and time.time() - s.get('alive_at', 0) < LIVE_MAX_AGE and (after is None or s.get('time', 0) > after):
+                return {'x': s['x'], 'y': s['y']}
+        except (OSError, ValueError, KeyError): pass
+        if time.monotonic() >= until: return None
+        time.sleep(.004)
+def pos(after=None, wait=0.0):
+    return live(after, wait) or pos_query()
+def pos_query():
+    tag = uuid.uuid4().hex
+    name = 'new4cursor_' + tag
+    script = RUNTIME / (name + '.js')
+    script.write_text('callDBus("org.new4.Cursor","/org/new4/Cursor","org.new4.Cursor","Report",JSON.stringify({x:workspace.cursorPos.x,y:workspace.cursorPos.y,tag:"' + tag + '"}));')
+    loaded = False
+    try:
+        sid = run(['qdbus6','org.kde.KWin','/Scripting','org.kde.kwin.Scripting.loadScript',str(script),name]).stdout.strip()
+        if not sid.isdigit(): raise RuntimeError('KWin script load failed')
+        loaded = True
+        run(['qdbus6','org.kde.KWin','/Scripting/Script'+sid,'org.kde.kwin.Script.run'])
+        until = min(DEADLINE, time.monotonic()+.8)
+        while time.monotonic() < until:
+            try:
+                sample = json.loads((RUNTIME / 'new4-kwin-pointer.json').read_text())
+                if sample.get('tag') == tag:
+                    return {k: sample[k] for k in ('x','y')}
+            except (OSError, ValueError): pass
+            time.sleep(.025)
+        raise RuntimeError('fresh cursor telemetry unavailable; use explicit relative motion')
+    finally:
+        if loaded:
+            try: run(['qdbus6','org.kde.KWin','/Scripting','org.kde.kwin.Scripting.unloadScript',name])
+            except Exception: pass
+        script.unlink(missing_ok=True)
+def main():
+    lock = open(RUNTIME / 'new4-pointer.lock','w')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if sys.argv[1:] == ['--position']:
+        print(json.dumps(pos())); return
+    if len(sys.argv) != 3: raise ValueError('Usage: new4-pointer X Y | --position')
+    tx, ty = map(int, sys.argv[1:])
+    if not (0 <= tx < 1920 and 0 <= ty < 1080): raise ValueError('outside configured surface')
+    initial = last = pos()
+    # Self-calibrating relative positioning: start at 1 unit = 1 px (flat accel profile)
+    # and correct the gain from what each step actually did, so any device scaling converges.
+    gain = 1.0
+    for i in range(32):
+        dx, dy = tx-last['x'], ty-last['y']
+        if dx == 0 and dy == 0:
+            print(json.dumps({'initial':initial,'target':{'x':tx,'y':ty},'actual':last,'iterations':i,'gain':round(gain,3),'verified':True})); return
+        ux = max(-2000, min(2000, round(dx/gain))) or (1 if dx>0 else -1 if dx<0 else 0)
+        uy = max(-2000, min(2000, round(dy/gain))) or (1 if dy>0 else -1 if dy<0 else 0)
+        before = last
+        moved_at = time.time()
+        run(['ydotool','mousemove','--',str(ux),str(uy)])
+        last = pos(after=moved_at, wait=.15)
+        sent, seen = (ux, last['x']-before['x']) if abs(ux) >= abs(uy) else (uy, last['y']-before['y'])
+        if sent and seen and (seen > 0) == (sent > 0):
+            gain = max(.25, min(4.0, seen/sent))
+    raise RuntimeError('target not reached: '+json.dumps(last))
+if __name__ == '__main__':
+    try: main()
+    except Exception as error:
+        print(json.dumps({'ok':False,'error':str(error)}),file=sys.stderr); sys.exit(1)

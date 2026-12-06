@@ -57,6 +57,46 @@
       "repo_sha256": "a1e7ee53929dfab452472a851d7e946a554486973a6472f750f42c6bc2d25a15",
       "identical": false,
       "note": "REWRITTEN: neutral fixtures (realm alpha, nodes a1, a2); every 0.4 routing behaviour kept, translated; negative and config tests added"
+    },
+    {
+      "path": "realmdoor/native/kde-wayland/new4-capture",
+      "origin": "reference deployment: ~/.local/bin/new4-capture",
+      "origin_sha256": "9fedcc5feda6f73f428ef7f2c51e82f3cc90f332d1374ce363921536a7b1af4d",
+      "repo_sha256": "9fedcc5feda6f73f428ef7f2c51e82f3cc90f332d1374ce363921536a7b1af4d",
+      "identical": true,
+      "note": "IDENTICAL: KDE Plasma Wayland native helper"
+    },
+    {
+      "path": "realmdoor/native/kde-wayland/new4-pointer",
+      "origin": "reference deployment: ~/.local/bin/new4-pointer",
+      "origin_sha256": "6984ce07bf2b89e28d91fd68a7f97eb09106837cd066ed3eb28543fe9f6c4d63",
+      "repo_sha256": "6984ce07bf2b89e28d91fd68a7f97eb09106837cd066ed3eb28543fe9f6c4d63",
+      "identical": true,
+      "note": "IDENTICAL: KDE Plasma Wayland native helper"
+    },
+    {
+      "path": "realmdoor/native/kde-wayland/new4-type",
+      "origin": "reference deployment: ~/.local/bin/new4-type",
+      "origin_sha256": "4bbb893a14bcefbed54856afb98b6464909116be1415a2ee005e2f0b93e32e91",
+      "repo_sha256": "4bbb893a14bcefbed54856afb98b6464909116be1415a2ee005e2f0b93e32e91",
+      "identical": true,
+      "note": "IDENTICAL: KDE Plasma Wayland native helper"
+    },
+    {
+      "path": "realmdoor/native/kde-wayland/new4-io-worker",
+      "origin": "reference deployment: ~/.local/bin/new4-io-worker",
+      "origin_sha256": "ac8ed0addea00c3538951a403aee18ba2a6a385026fd640995c3e701ef95e54f",
+      "repo_sha256": "947c4365015de31606c8d57fa63154fd597505ff9295935f5bb6065671a8e3d5",
+      "identical": false,
+      "note": "MODIFIED: one comment line no longer carries a surface name (privacy scan)"
+    },
+    {
+      "path": "realmdoor/native/kde-wayland/new4-cursor-dbus.py",
+      "origin": "reference deployment: ~/.local/bin/new4-cursor-dbus.py",
+      "origin_sha256": "559781d80175456beec337022ca958b295bd008d96a0c9dfff40e2e0c082bad2",
+      "repo_sha256": "559781d80175456beec337022ca958b295bd008d96a0c9dfff40e2e0c082bad2",
+      "identical": true,
+      "note": "IDENTICAL: KDE Plasma Wayland native helper"
     }
   ],
   "written_for_this_repo": [
