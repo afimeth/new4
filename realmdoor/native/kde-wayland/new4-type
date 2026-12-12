@@ -11,6 +11,7 @@ Opt-in legacy path: NEW4_TYPE_MODE=paste -> clipboard-preserving Qt paste (~/.lo
 with the XWayland context taken from ksmserver/kded6/plasmashell/gplasma.
 
 Exit codes: 0 submitted (JSON on stdout); 3 not_submitted (nothing sent); other = outcome unknown.
+Long text that cannot be typed inside NEW4_TYPE_BUDGET_MS is refused up front (exit 3).
 Flags: --dry-run (print plan JSON, send nothing), --selftest (decode plan back through xkb state).
 """
 import json, os, pathlib, re, subprocess, sys
@@ -20,6 +21,8 @@ RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{UID}'
 SOCKET = os.environ.get('YDOTOOL_SOCKET') or f'{RUNTIME}/.ydotool_socket'
 DROP = {'\n': 'newline', '\r': 'newline', '\t': 'tab'}
 MOD_KEYS = {'Shift': 42, 'Control': 29, 'Mod1': 56, 'Alt': 56}  # Mod5/LevelThree resolved from keymap
+KEY_DELAY_MS = 6           # ydotool -d: delay between key events
+DEFAULT_BUDGET_MS = 40000  # when run without realmdoor's NEW4_TYPE_BUDGET_MS
 
 
 def not_submitted(code, message, **extra):
@@ -51,25 +54,47 @@ def paste_mode(text):
     sys.stdout.buffer.write(r.stdout); sys.stderr.buffer.write(r.stderr); sys.exit(r.returncode)
 
 
+def kxkbrc_lists():
+    """(LayoutList, VariantList) from ~/.config/kxkbrc, both padded to the same length; ([], []) if unset."""
+    try:
+        cfg = pathlib.Path('~/.config/kxkbrc').expanduser().read_text()
+    except OSError:
+        return [], []
+    get = lambda key: [x.strip() for x in (re.search(rf'^{key}=(.*)$', cfg, re.M) or [None, ''])[1].split(',')]
+    layouts = get('LayoutList')
+    if layouts == ['']: layouts = []
+    variants = get('VariantList')
+    variants += [''] * (len(layouts) - len(variants))
+    return layouts, variants[:len(layouts)]
+
+
 def active_layout():
-    """(layout, variant) of the currently active KDE layout."""
+    """(layout, variant, source) of the currently active KDE layout.
+
+    org.kde.keyboard only tells us WHICH layout is active (getLayout index) and its short name.
+    getLayoutsList returns (shortName, displayName, longName): displayName is a user-editable
+    label, not the XKB variant, so the variant always comes from kxkbrc at the active index."""
+    layouts, variants = kxkbrc_lists()
     env = {**os.environ, 'DBUS_SESSION_BUS_ADDRESS': os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path={RUNTIME}/bus'}
     try:
         q = lambda m: subprocess.run(['busctl', '--user', '--json=short', 'call', 'org.kde.keyboard', '/Layouts', 'org.kde.KeyboardLayouts', m],
                                      env=env, capture_output=True, text=True, timeout=3, check=True).stdout
-        layouts = json.loads(q('getLayoutsList'))['data'][0]
-        idx = json.loads(q('getLayout'))['data'][0]
-        lay = layouts[idx]
-        return lay[0], lay[1] or '', 'org.kde.keyboard'
+        listed = json.loads(q('getLayoutsList'))['data'][0]
+        idx = int(json.loads(q('getLayout'))['data'][0])
+        short = listed[idx][0]
     except Exception:
-        pass
-    try:
-        cfg = pathlib.Path('~/.config/kxkbrc').expanduser().read_text()
-        lay = (re.search(r'^LayoutList=(.*)$', cfg, re.M) or [None, 'us'])[1].split(',')[0] or 'us'
-        var = (re.search(r'^VariantList=(.*)$', cfg, re.M) or [None, ''])[1].split(',')[0]
-        return lay, var, 'kxkbrc'
-    except OSError:
-        return 'us', '', 'default'
+        idx = short = None
+    if short is not None:
+        if not layouts:
+            # No layouts configured in Plasma: KWin runs the single system default, no variant set here.
+            return short, '', 'org.kde.keyboard'
+        if idx < len(layouts) and layouts[idx] == short:
+            return layouts[idx], variants[idx], 'org.kde.keyboard+kxkbrc'
+        # KWin and kxkbrc disagree (config changed but not applied?): the keymap is unknown.
+        not_submitted('layout_unverified', f'Active layout {short!r} (index {idx}) does not match kxkbrc LayoutList', layout=short)
+    if layouts:
+        return layouts[0], variants[0], 'kxkbrc'
+    return 'us', '', 'default'
 
 
 def build_table(km):
@@ -187,8 +212,19 @@ def main():
     # Release modifiers first and last, so a held key on the real keyboard cannot change the text.
     release = ['42:0', '54:0', '29:0', '97:0', '56:0', '100:0']
     batch = release + events + release
-    timeout = 5 + len(batch) * 0.02
-    r = subprocess.run(['ydotool', 'key', '-d', '6', *batch], env=env, capture_output=True, text=True, timeout=timeout)
+    # ydotool `key -d N` waits N ms between key events, so the batch needs about len(batch)*N ms.
+    # Refuse before sending anything if that cannot finish inside the caller's deadline
+    # (NEW4_TYPE_BUDGET_MS, set by realmdoor), instead of being killed half way through.
+    need_ms = len(batch) * KEY_DELAY_MS + 1500
+    budget_ms = int(os.environ.get('NEW4_TYPE_BUDGET_MS') or DEFAULT_BUDGET_MS)
+    if need_ms > budget_ms:
+        not_submitted('too_long_for_deadline', f'{len(batch)} key events need ~{need_ms} ms; budget is {budget_ms} ms. Send shorter text.',
+                      events=len(batch), need_ms=need_ms, budget_ms=budget_ms)
+    meta['estimated_ms'] = need_ms
+    # ydotool stays in our process group: realmdoor kills the whole group on its deadline,
+    # so no typing can continue after the request has ended.
+    r = subprocess.run(['ydotool', 'key', '-d', str(KEY_DELAY_MS), *batch], env=env, capture_output=True, text=True,
+                       timeout=budget_ms / 1000)
     if r.returncode != 0:
         sys.stderr.write((r.stderr or 'ydotool key failed')[:1500]); sys.exit(1)
     print(json.dumps({'submitted': True, **meta}, ensure_ascii=False))

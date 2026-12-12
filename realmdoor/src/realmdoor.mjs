@@ -42,13 +42,19 @@ export async function resolveFile(uri,config){
  const relative=path.relative(base,full);if(relative.startsWith('..')||path.isAbsolute(relative)||sensitive.test(relative.replaceAll('\\','/')))fail('path_escape','Resolved path escapes the permitted root',403);
  const s=await fsp.stat(full);return {uri:r.uri,path:full,kind:s.isDirectory()?'directory':'file',bytes:s.size,modified_at:s.mtime.toISOString(),lookup:'exact_indexed_reference; not semantic search'};
 }
+// Wayland text input: new4-type refuses (nothing sent) text it cannot type within TYPE_DEADLINE_MS-5000;
+// 45 s covers 2,000 unshifted characters at ydotool's 6 ms/event and stays under the 65 s client timeout.
+const TYPE_DEADLINE_MS=45000;
 function run(command,args=[],options={}){
- const {timeout=10000,env=process.env,input,maxOutput=1048576}=options;
+ const {timeout=10000,env=process.env,input,maxOutput=1048576,group=false}=options;
  return new Promise((resolve,reject)=>{
-  const child=spawn(command,args,{env,cwd:ROOT,windowsHide:true,stdio:['pipe','pipe','pipe']});let stdout=[],stderr=[],size=0,done=false,timed=false;
-  const timer=setTimeout(()=>{timed=true;child.kill('SIGKILL');setTimeout(()=>{if(done)return;done=true;reject(new GateError('timeout','Native operation exceeded its deadline; a descendant kept the pipe open; do not redispatch a write',504))},2000).unref?.()},timeout);
+  // group:true puts the helper in its own process group and kills the whole group, so a helper's
+  // children (ydotool) cannot keep acting after the deadline.
+  const child=spawn(command,args,{env,cwd:ROOT,windowsHide:true,detached:group&&process.platform!=='win32',stdio:['pipe','pipe','pipe']});let stdout=[],stderr=[],size=0,done=false,timed=false;
+  const kill=()=>{if(group&&process.platform!=='win32'&&child.pid){try{process.kill(-child.pid,'SIGKILL');return}catch{}}child.kill('SIGKILL')};
+  const timer=setTimeout(()=>{timed=true;kill();setTimeout(()=>{if(done)return;done=true;reject(new GateError('timeout','Native operation exceeded its deadline; a descendant kept the pipe open; do not redispatch a write',504))},2000).unref?.()},timeout);
   child.on('error',e=>{if(done)return;done=true;clearTimeout(timer);reject(new GateError('utility_unavailable',`${path.basename(command)}: ${e.code||e.name}`,503))});
-  child.stdout.on('data',b=>{size+=b.length;if(size>maxOutput){child.kill('SIGKILL');}else stdout.push(b)});
+  child.stdout.on('data',b=>{size+=b.length;if(size>maxOutput){kill();}else stdout.push(b)});
   child.stderr.on('data',b=>{if(stderr.reduce((n,x)=>n+x.length,0)<8192)stderr.push(b)});
   child.on('close',code=>{if(done)return;done=true;clearTimeout(timer);if(timed)return reject(new GateError('timeout','Native operation exceeded its deadline; do not redispatch a write',504));if(size>maxOutput)return reject(new GateError('output_limit','Native output limit exceeded',413));resolve({code,stdout:Buffer.concat(stdout),stderr:Buffer.concat(stderr).toString('utf8').slice(0,1600)})});
   child.stdin.on('error',()=>{});child.stdin.end(input);
@@ -118,7 +124,7 @@ async function nativeOp(op,surface,args){
    else if(args.action==='click'&&Number.isInteger(args.x)&&Number.isInteger(args.y)){r=await run(path.join(os.homedir(),'.local/bin/')+'new4-pointer',[String(args.x),String(args.y)],{env,timeout:25000});if(r.code===0)r=await run('ydotool',['click',args.button==='right'?'0xC1':'0xC0'],{env});}
    else if(args.action==='click')r=await run('ydotool',['click',args.button==='right'?'0xC1':'0xC0'],{env});
    else if(args.action==='scroll')r=await run('ydotool',['mousemove','--wheel','--','0',String(args.amount)],{env});
-   else if(args.action==='type')r=await run(path.join(os.homedir(),'.local/bin/')+'new4-type',[],{env,input:args.text,timeout:10000});
+   else if(args.action==='type')r=await run(path.join(os.homedir(),'.local/bin/')+'new4-type',[],{env:{...env,NEW4_TYPE_BUDGET_MS:String(TYPE_DEADLINE_MS-5000)},input:args.text,timeout:TYPE_DEADLINE_MS,group:true});
    else if(args.action==='key'&&['ctrl+l','ctrl+a'].includes(args.key))r=await run('ydotool',['key','29:1',`${args.key==='ctrl+l'?38:30}:1`,`${args.key==='ctrl+l'?38:30}:0`,'29:0'],{env});
    else if(args.action==='key'&&map[args.key])r=await run('ydotool',['key',`${map[args.key]}:1`,`${map[args.key]}:0`],{env});
    else fail('unsupported_key','Key is not supported by this backend');

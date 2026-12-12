@@ -18,7 +18,7 @@ import gi
 gi.require_version('Gio', '2.0')
 from gi.repository import Gio, GLib
 
-RUNTIME = pathlib.Path(os.environ.get('XDG_RUNTIME_DIR', '/run/user/1000'))
+RUNTIME = pathlib.Path(os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}')
 YDOTOOL_SOCKET = os.environ.get('YDOTOOL_SOCKET', str(RUNTIME / '.ydotool_socket'))
 LIVE_FILE = RUNTIME / 'new4-kwin-pointer.json'
 LIVE_MAX_AGE = 5.0
@@ -33,7 +33,14 @@ _ydo = None
 def grab():
     r, w = os.pipe()
     chunks = []
-    reader = threading.Thread(target=lambda: chunks.extend(iter(lambda: os.read(r, 1 << 20), b'')), daemon=True)
+    def pump():
+        # The reader owns the read end: it closes it at EOF on every path (success, D-Bus error,
+        # timeout), so a failed capture cannot leak it and r is never closed under a live read.
+        try:
+            chunks.extend(iter(lambda: os.read(r, 1 << 20), b''))
+        finally:
+            os.close(r)
+    reader = threading.Thread(target=pump, daemon=True)
     reader.start()
     fds = Gio.UnixFDList.new(); idx = fds.append(w); os.close(w)
     opts = {'include-cursor': GLib.Variant('b', True), 'native-resolution': GLib.Variant('b', True)}
@@ -42,8 +49,9 @@ def grab():
                                                  'CaptureWorkspace', GLib.Variant('(a{sv}h)', (opts, idx)),
                                                  GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 5000, fds, None)
     finally:
-        del fds
-    reader.join(5); os.close(r)
+        del fds  # drops our duplicate of the write end, so the reader sees EOF once KWin is done
+    reader.join(5)
+    if reader.is_alive(): raise TimeoutError('capture stream did not finish')
     return res.unpack()[0], b''.join(chunks)
 
 

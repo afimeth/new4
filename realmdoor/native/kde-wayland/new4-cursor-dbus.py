@@ -12,7 +12,7 @@ import gi
 gi.require_version('Gio', '2.0')
 from gi.repository import Gio, GLib
 
-RUNTIME = pathlib.Path(os.environ.get('XDG_RUNTIME_DIR', '/run/user/1000'))
+RUNTIME = pathlib.Path(os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}')
 OUT = RUNTIME / 'new4-kwin-pointer.json'
 LIVE_NAME = 'new4cursor_live'
 LIVE_JS = RUNTIME / (LIVE_NAME + '.js')
