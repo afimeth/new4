@@ -6,7 +6,7 @@
       "path": "realmdoor/src/realmdoor.mjs",
       "origin": "reference deployment: new4/gateway/src/realmdoor.mjs",
       "origin_sha256": "8d98f8358ce6799968a9a64ca5f469555f2b2c929b1f6fe346db62b3b006e5b4",
-      "repo_sha256": "1e1486f9502e0afb9a2e374aead52c3398d4ac55a058dba0a1201f743631f396",
+      "repo_sha256": "74e63f39dd89f4512ebdc54ead1b62c60d4a436f255f3154c9ea686c131c09d1",
       "identical": false,
       "note": "MODIFIED: realm name is a parameter (was a fixed owner realm); state directory is created on first start; receipt chain verified at start (chain_broken), /v1/call and HTTP refusals receipted, denied receipts coalesced per window, error receipts carry a safe operation_id; B3: credential store, signature v2, boot floor, loopback-only bearer in strict mode, authorize() in execute(), act-as, query refusal, redacted receipts, --cred/--asko CLI, --stdio --as"
     },
@@ -70,23 +70,23 @@
       "path": "realmdoor/native/kde-wayland/new4-pointer",
       "origin": "reference deployment: ~/.local/bin/new4-pointer",
       "origin_sha256": "6984ce07bf2b89e28d91fd68a7f97eb09106837cd066ed3eb28543fe9f6c4d63",
-      "repo_sha256": "6984ce07bf2b89e28d91fd68a7f97eb09106837cd066ed3eb28543fe9f6c4d63",
-      "identical": true,
+      "repo_sha256": "cac54a2aacdc439f86fafdee0610826c930ac81bc23f0eb589fbfe9362238c7c",
+      "identical": false,
       "note": "IDENTICAL: KDE Plasma Wayland native helper"
     },
     {
       "path": "realmdoor/native/kde-wayland/new4-type",
       "origin": "reference deployment: ~/.local/bin/new4-type",
       "origin_sha256": "4bbb893a14bcefbed54856afb98b6464909116be1415a2ee005e2f0b93e32e91",
-      "repo_sha256": "4bbb893a14bcefbed54856afb98b6464909116be1415a2ee005e2f0b93e32e91",
-      "identical": true,
+      "repo_sha256": "70d2e8509c42eb3d1368124057a37ef3071ff51093db6bff50b4f6c3003ca841",
+      "identical": false,
       "note": "IDENTICAL: KDE Plasma Wayland native helper"
     },
     {
       "path": "realmdoor/native/kde-wayland/new4-io-worker",
       "origin": "reference deployment: ~/.local/bin/new4-io-worker",
       "origin_sha256": "ac8ed0addea00c3538951a403aee18ba2a6a385026fd640995c3e701ef95e54f",
-      "repo_sha256": "947c4365015de31606c8d57fa63154fd597505ff9295935f5bb6065671a8e3d5",
+      "repo_sha256": "eab92c34a7d72453c504734c7ecb076ba9edef32c235f8b6e16746c19391ebb1",
       "identical": false,
       "note": "MODIFIED: one comment line no longer carries a surface name (privacy scan)"
     },
@@ -94,8 +94,8 @@
       "path": "realmdoor/native/kde-wayland/new4-cursor-dbus.py",
       "origin": "reference deployment: ~/.local/bin/new4-cursor-dbus.py",
       "origin_sha256": "559781d80175456beec337022ca958b295bd008d96a0c9dfff40e2e0c082bad2",
-      "repo_sha256": "559781d80175456beec337022ca958b295bd008d96a0c9dfff40e2e0c082bad2",
-      "identical": true,
+      "repo_sha256": "43a1bdcd561ff70b3cd143aca3c00ffd04f8e4658f45e5449f0c754a9620b44f",
+      "identical": false,
       "note": "IDENTICAL: KDE Plasma Wayland native helper"
     }
   ],

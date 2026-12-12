@@ -6,7 +6,10 @@ cursor change to new4-kwin-pointer.json (tag "live", heartbeat alive_at).
 If that is stale or missing, fall back to a one-shot KWin script query."""
 import fcntl, json, os, pathlib, subprocess, sys, time, uuid
 E = os.environ.copy()
-E.update(XDG_RUNTIME_DIR='/run/user/1000', DBUS_SESSION_BUS_ADDRESS='unix:path=/run/user/1000/bus', YDOTOOL_SOCKET='/run/user/1000/.ydotool_socket')
+# Keep what the caller (realmdoor linuxEnv) supplied; derive only missing values from our own UID.
+E['XDG_RUNTIME_DIR'] = E.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
+E['DBUS_SESSION_BUS_ADDRESS'] = E.get('DBUS_SESSION_BUS_ADDRESS') or f"unix:path={E['XDG_RUNTIME_DIR']}/bus"
+E['YDOTOOL_SOCKET'] = E.get('YDOTOOL_SOCKET') or f"{E['XDG_RUNTIME_DIR']}/.ydotool_socket"
 RUNTIME = pathlib.Path(E['XDG_RUNTIME_DIR'])
 DEADLINE = time.monotonic() + 12
 def run(args):
