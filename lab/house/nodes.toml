@@ -1,0 +1,41 @@
+# Nodes file for the house: the four rooms of realm "alpha", reached over SSH with strict host key
+# checking. Read by new4ctl and by the fabric router; every gateway must report realm "alpha".
+realm = "alpha"
+default_node = "room1"
+known_hosts = "/etc/new4/ssh/known_hosts"
+
+[[node]]
+name = "room1"
+transport = "ssh"
+host = "room1"
+user = "new4"
+port = 22
+identity_file = "/etc/new4/ssh/id_ed25519"
+prefix = "/home/new4/.local/share/new4-environment"
+
+[[node]]
+name = "room2"
+transport = "ssh"
+host = "room2"
+user = "new4"
+port = 22
+identity_file = "/etc/new4/ssh/id_ed25519"
+prefix = "/home/new4/.local/share/new4-environment"
+
+[[node]]
+name = "room3"
+transport = "ssh"
+host = "room3"
+user = "new4"
+port = 22
+identity_file = "/etc/new4/ssh/id_ed25519"
+prefix = "/home/new4/.local/share/new4-environment"
+
+[[node]]
+name = "room4"
+transport = "ssh"
+host = "room4"
+user = "new4"
+port = 22
+identity_file = "/etc/new4/ssh/id_ed25519"
+prefix = "/home/new4/.local/share/new4-environment"

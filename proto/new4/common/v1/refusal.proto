@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package new4.common.v1;
+
+// Mirrors the Realmdoor / fabric router refusal codes. On the wire a refusal is a
+// google.rpc.Status with ErrorInfo{domain: "new4.n4u.tech", reason: <code string below>}.
+// Every authentication failure is the same UNAUTHENTICATED with one fixed message (B3-15);
+// the specific reason is written only to the receipt.
+enum RefusalReason {
+  REFUSAL_REASON_UNSPECIFIED = 0;
+  REFUSAL_REASON_WRONG_REALM = 1; // "wrong_realm"
+  REFUSAL_REASON_PEER_WRONG_REALM = 2; // "peer_wrong_realm"
+  REFUSAL_REASON_UNKNOWN_NODE = 3; // "unknown_node"
+  REFUSAL_REASON_INVALID_TARGET_URI = 4; // "invalid_target_uri"
+  REFUSAL_REASON_URI_NODE_MISMATCH = 5; // "uri_node_mismatch"
+  REFUSAL_REASON_TOOL_NOT_ON_NODE = 6; // "tool_not_on_node"
+  REFUSAL_REASON_ID_CONFLICT = 7; // "id_conflict"
+}

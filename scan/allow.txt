@@ -1,0 +1,8 @@
+# Allowed findings: path:line:sha256(match). Exact entries only, never globs, so an entry cannot hide a
+# different secret on the same path. Line numbers move when a file is edited: re-run --tree and update.
+# docs/specs/B3-SPEC.md names the refused query-token patterns as documentation
+docs/specs/B3-SPEC.md:265:169527e6668e9141f9ff534dcecc54b376f7348b9dea2f844d24159979c01544
+docs/specs/B3-SPEC.md:265:cf44caf1c3d0e8d553aa4f48a5fed8b3aa53f0219eea9e2d0ab1670367b6cd7d
+docs/specs/B3-SPEC.md:305:35d445294d2f59e9d6b2f010df9d0b58e2af93e32c4f038bb9e9a620e85b1957
+docs/specs/B3-SPEC.md:305:169527e6668e9141f9ff534dcecc54b376f7348b9dea2f844d24159979c01544
+docs/specs/B3-SPEC.md:309:35d445294d2f59e9d6b2f010df9d0b58e2af93e32c4f038bb9e9a620e85b1957

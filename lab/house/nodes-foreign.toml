@@ -1,0 +1,23 @@
+# A deliberately WRONG nodes file for the realm test: it claims beta1 for realm "alpha".
+# SSH to beta1 works (beta key), so only the realm check can refuse it. new4ctl and the fabric
+# router must both refuse beta1 with wrong_realm / peer_wrong_realm and still serve room1.
+realm = "alpha"
+known_hosts = "/etc/new4/ssh/known_hosts"
+
+[[node]]
+name = "room1"
+transport = "ssh"
+host = "room1"
+user = "new4"
+port = 22
+identity_file = "/etc/new4/ssh/id_ed25519"
+prefix = "/home/new4/.local/share/new4-environment"
+
+[[node]]
+name = "beta1"
+transport = "ssh"
+host = "beta1"
+user = "new4"
+port = 22
+identity_file = "/etc/new4/ssh/id_ed25519_beta"
+prefix = "/home/new4/.local/share/new4-environment"

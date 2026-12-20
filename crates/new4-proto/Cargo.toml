@@ -1,0 +1,15 @@
+[package]
+name = "new4-proto"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+edition.workspace = true
+description = "New4 gRPC contracts (proto/) compiled for Rust with tonic + prost"
+publish = false
+
+[dependencies]
+tonic.workspace = true
+tonic-prost.workspace = true
+prost.workspace = true
+
+[build-dependencies]
+tonic-prost-build.workspace = true

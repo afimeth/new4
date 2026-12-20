@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package new4.common.v1;
+
+// A node inside one realm: the two segments of new4://<realm>/<node>/...
+// Both follow the Realmdoor name alphabet ^[a-z0-9][a-z0-9-]{0,62}$.
+message NodeRef {
+  string realm = 1;
+  string node = 2;
+}
+
+// A full New4 resource URI (new4://<realm>/<node>/<path>). Routers refuse foreign realms.
+message New4Uri {
+  string uri = 1;
+}

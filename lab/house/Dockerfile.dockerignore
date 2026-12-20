@@ -1,0 +1,11 @@
+*
+!Cargo.toml
+!Cargo.lock
+!crates/
+!fabric/src/
+!alexandria/bin/
+!alexandria/src/
+!alexandria/migrations/
+!alexandria/package.json
+!lab/house/
+crates/**/target/

@@ -1,0 +1,5 @@
+# Public edition: generic identifier patterns. Any match fails CI.
+# Maintainer-specific machine and identity names are not listed here: CI appends them
+# from the PRIVACY_TERMS repository secret (one regex per line), so the list itself never leaks.
+@gmail\.com
+\.ts\.net\b

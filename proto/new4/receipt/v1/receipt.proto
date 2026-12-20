@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package new4.receipt.v1;
+
+// Transport mirror of one Realmdoor receipt row (state/realmdoor/receipts.jsonl).
+// The JSONL row stays canonical: `hash` is sha256 over the canonical JSON of the row
+// without `hash`, so verification (new4ctl verify, verify-receipts.mjs) MUST use
+// `canonical_json`, never a re-serialisation of the typed fields below.
+message Receipt {
+  // The exact JSONL line as written by Realmdoor, without the trailing newline.
+  string canonical_json = 1;
+  // Typed copies of the chain header, for routing and display only.
+  uint64 seq = 2;
+  string at = 3;
+  string node_id = 4;
+  string boot_id = 5;
+  string previous = 6;
+  string hash = 7;
+  string operation_id = 8;
+}
+
+// Read-only access to a node's receipt chain. Effects never travel over this service.
+service ReceiptService {
+  // Streams rows with seq > after_seq, in chain order.
+  rpc ListReceipts(ListReceiptsRequest) returns (stream ListReceiptsResponse);
+}
+
+message ListReceiptsRequest {
+  uint64 after_seq = 1;
+  uint32 limit = 2;
+}
+
+message ListReceiptsResponse {
+  Receipt receipt = 1;
+}

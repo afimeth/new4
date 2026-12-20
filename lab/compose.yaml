@@ -1,0 +1,60 @@
+# New4 lab "house and rooms": one Fedora manager (house), four Debian nodes of realm "alpha"
+# (room1..room4) and one Debian node installed separately with realm "beta" (beta1).
+# The network is internal: no published ports, no internet at run time.
+name: new4-lab
+
+# All rooms share one image; only room1 builds it.
+x-room: &room
+  image: new4-lab/room:dev
+  pull_policy: never
+  init: true
+  networks: [rooms]
+  restart: "no"
+
+services:
+  house:
+    build:
+      context: ..
+      dockerfile: lab/house/Dockerfile
+    image: new4-lab/house:dev
+    hostname: house
+    init: true
+    networks: [rooms]
+    volumes:
+      - ./.runtime/house:/run/new4-keys:ro
+    depends_on: [room1, room2, room3, room4, beta1]
+
+  room1:
+    <<: *room
+    build:
+      context: ..
+      dockerfile: lab/room/Dockerfile
+    hostname: room1
+    environment: { ROOM_NAME: room1, ROOM_REALM: alpha }
+    volumes: [./.runtime/rooms/room1:/run/new4-keys:ro]
+  room2:
+    <<: *room
+    hostname: room2
+    environment: { ROOM_NAME: room2, ROOM_REALM: alpha }
+    volumes: [./.runtime/rooms/room2:/run/new4-keys:ro]
+  room3:
+    <<: *room
+    hostname: room3
+    environment: { ROOM_NAME: room3, ROOM_REALM: alpha }
+    volumes: [./.runtime/rooms/room3:/run/new4-keys:ro]
+  room4:
+    <<: *room
+    hostname: room4
+    environment: { ROOM_NAME: room4, ROOM_REALM: alpha }
+    volumes: [./.runtime/rooms/room4:/run/new4-keys:ro]
+  # A second realm, installed the same way but with its own realm, token, host key and client key.
+  # It shares the network on purpose: the realm boundary must hold even when the node is reachable.
+  beta1:
+    <<: *room
+    hostname: beta1
+    environment: { ROOM_NAME: beta1, ROOM_REALM: beta }
+    volumes: [./.runtime/rooms/beta1:/run/new4-keys:ro]
+
+networks:
+  rooms:
+    internal: true
